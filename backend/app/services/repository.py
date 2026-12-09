@@ -110,6 +110,8 @@ async def save_project(project: Dict[str, Any]) -> None:
 
 def _embedded_count(value: Any) -> Optional[int]:
     """Read a PostgREST embedded count (e.g. ``[{"count": 3}]``)."""
+    if isinstance(value, dict) and value.get("count") is not None:
+        return int(value["count"])
     if isinstance(value, list) and value:
         first = value[0]
         if isinstance(first, dict) and first.get("count") is not None:
