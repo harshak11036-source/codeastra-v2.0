@@ -108,6 +108,17 @@ async def save_project(project: Dict[str, Any]) -> None:
     save_projects(projects_db)
 
 
+def _embedded_count(value: Any) -> Optional[int]:
+    """Read a PostgREST embedded count (e.g. ``[{"count": 3}]``)."""
+    if isinstance(value, list) and value:
+        first = value[0]
+        if isinstance(first, dict) and first.get("count") is not None:
+            return int(first["count"])
+    if isinstance(value, int):
+        return value
+    return None
+
+
 def _summary_from_project(project: Dict[str, Any]) -> Dict[str, Any]:
     """Build a lightweight, API-shaped summary for one project."""
     normalized = _normalize(project)
@@ -145,6 +156,9 @@ async def list_project_summaries(
                 "version": int(row.get("version") or 1),
                 "clientBudget": row.get("client_budget"),
                 "selectedTier": row.get("selected_tier"),
+                "requirementCount": _embedded_count(row.get("requirements")),
+                "questionCount": _embedded_count(row.get("client_questions")),
+                "answeredCount": _embedded_count(row.get("client_answers")),
             }
             for row in rows
             if row.get("id")

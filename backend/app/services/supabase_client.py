@@ -378,11 +378,32 @@ class SupabaseProjectService:
             raise RuntimeError(f"Database error: {e.message}")
 
     async def list_projects(self, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
-        """List projects (basic info only)."""
+        """List projects (basic info plus row counts) for the history list."""
+        base_columns = (
+            "id,project_name,created_at,updated_at,version,client_budget,selected_tier"
+        )
+        try:
+            # PostgREST embedded counts keep this to a single request.
+            result = (
+                self.client.table("projects")
+                .select(
+                    f"{base_columns},"
+                    "requirements(count),client_questions(count),client_answers(count)"
+                )
+                .order("updated_at", desc=True)
+                .range(offset, offset + limit - 1)
+                .execute()
+            )
+            return result.data or []
+        except APIError as e:
+            logger.warning(
+                "Supabase list with counts failed (%s); retrying without counts", e
+            )
+
         try:
             result = (
                 self.client.table("projects")
-                .select("id,project_name,created_at,updated_at,version,client_budget,selected_tier")
+                .select(base_columns)
                 .order("updated_at", desc=True)
                 .range(offset, offset + limit - 1)
                 .execute()
