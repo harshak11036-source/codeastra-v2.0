@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS client_questions (
 
 -- Client Answers table (separate for flexibility)
 CREATE TABLE IF NOT EXISTS client_answers (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
     question_id TEXT NOT NULL REFERENCES client_questions(id) ON DELETE CASCADE,
     answer TEXT NOT NULL,
@@ -107,27 +107,28 @@ CREATE INDEX IF NOT EXISTS idx_service_tiers_project_id ON service_tiers(project
 CREATE INDEX IF NOT EXISTS idx_projects_created_at ON projects(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_client_answers_question_id ON client_answers(question_id);
 
--- Row Level Security (RLS) - Enable for production
--- ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
--- ALTER TABLE requirements ENABLE ROW LEVEL SECURITY;
--- ALTER TABLE vague_terms ENABLE ROW LEVEL SECURITY;
--- ALTER TABLE checklist_items ENABLE ROW LEVEL SECURITY;
--- ALTER TABLE client_questions ENABLE ROW LEVEL SECURITY;
--- ALTER TABLE client_answers ENABLE ROW LEVEL SECURITY;
--- ALTER TABLE service_tiers ENABLE ROW LEVEL SECURITY;
-
--- Policies (example - adjust based on auth strategy)
--- CREATE POLICY "Allow all for now" ON projects FOR ALL USING (true);
--- Repeat for other tables...
+-- Row Level Security (RLS) - Enabled on all exposed public tables.
+-- The FastAPI backend accesses these tables with the server-side service_role key
+-- (which bypasses RLS), keeping direct anon/authenticated PostgREST access locked down.
+ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
+ALTER TABLE requirements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE vague_terms ENABLE ROW LEVEL SECURITY;
+ALTER TABLE checklist_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE client_questions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE client_answers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE service_tiers ENABLE ROW LEVEL SECURITY;
 
 -- Function to update updated_at timestamp
 CREATE OR REPLACE FUNCTION update_updated_at_column()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
 BEGIN
     NEW.updated_at = NOW();
     RETURN NEW;
 END;
-$$ language 'plpgsql';
+$$;
 
 -- Trigger for projects table
 DROP TRIGGER IF EXISTS update_projects_updated_at ON projects;

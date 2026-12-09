@@ -57,6 +57,7 @@ app.include_router(api_router, prefix="/api")
 # file-backed JSON store. Best effort: failures never block startup.
 from app.models.project import projects_db  # noqa: E402
 from app.services.repository import init_storage  # noqa: E402
+from app.services.supabase_client import is_supabase_configured  # noqa: E402
 
 _loaded_projects = init_storage(projects_db)
 if _loaded_projects:
@@ -64,8 +65,13 @@ if _loaded_projects:
 
 # Health check endpoint
 @app.get("/health")
+@app.get("/api/health")
 async def health_check():
-    return {"status": "healthy", "service": "BriefReady API"}
+    return {
+        "status": "healthy",
+        "service": "BriefReady API",
+        "storage": "supabase" if is_supabase_configured() else "file",
+    }
 
 # ---------------------------------------------------------------------------
 # Serve the built frontend (single-host deployment)

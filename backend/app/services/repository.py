@@ -87,17 +87,11 @@ async def get_project_data(project_id: str) -> Optional[Dict[str, Any]]:
     """Fetch a project (Supabase first, in-memory cache fallback)."""
     service = _get_supabase_service()
     if service is not None:
-        try:
-            data = await service.get_project(project_id)
-        except Exception as exc:
-            logger.warning("Supabase read failed; falling back to cache: %s", exc)
-            data = None
+        data = await service.get_project(project_id)
         if data is not None:
             normalized = _normalize(data)
             projects_db[project_id] = normalized
             return normalized
-        # Not found in Supabase; only use the local cache when Supabase
-        # might be temporarily unavailable (avoid ghost projects).
         return None
 
     project = projects_db.get(project_id)
@@ -109,9 +103,6 @@ async def save_project(project: Dict[str, Any]) -> None:
     projects_db[project["id"]] = project
     service = _get_supabase_service()
     if service is not None:
-        try:
-            await service.upsert_project(project)
-            return
-        except Exception as exc:
-            logger.error("Supabase write failed (kept in memory only): %s", exc)
+        await service.upsert_project(project)
+        return
     save_projects(projects_db)

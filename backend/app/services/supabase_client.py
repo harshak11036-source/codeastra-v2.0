@@ -14,55 +14,102 @@ app/services/persistence.py.
 import os
 import uuid
 import logging
+from enum import Enum
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 from datetime import datetime
 
+from dotenv import load_dotenv
 from supabase import Client, create_client
 from postgrest import APIError
 
 logger = logging.getLogger(__name__)
 
-SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
-SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_KEY", "").strip()
-SUPABASE_ANON_KEY = os.getenv("SUPABASE_ANON_KEY", "").strip()
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+for _candidate in (
+    _REPO_ROOT / ".env.local",
+    _REPO_ROOT / ".env",
+    _REPO_ROOT / "backend" / ".env.local",
+    _REPO_ROOT / "backend" / ".env",
+):
+    if _candidate.is_file():
+        load_dotenv(_candidate, override=False)
+
+
+def _get_supabase_url() -> str:
+    return (
+        os.getenv("SUPABASE_URL")
+        or os.getenv("NEXT_PUBLIC_SUPABASE_URL")
+        or os.getenv("VITE_SUPABASE_URL")
+        or ""
+    ).strip()
+
+
+def _get_supabase_service_key() -> str:
+    return (
+        os.getenv("SUPABASE_SERVICE_KEY")
+        or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+        or os.getenv("SUPABASE_SECRET_KEY")
+        or ""
+    ).strip()
+
+
+def _get_supabase_anon_key() -> str:
+    return (
+        os.getenv("SUPABASE_ANON_KEY")
+        or os.getenv("NEXT_PUBLIC_SUPABASE_ANON_KEY")
+        or os.getenv("VITE_SUPABASE_ANON_KEY")
+        or os.getenv("SUPABASE_PUBLISHABLE_KEY")
+        or ""
+    ).strip()
+
+
+SUPABASE_URL = _get_supabase_url()
+SUPABASE_KEY = _get_supabase_service_key()
+SUPABASE_ANON_KEY = _get_supabase_anon_key()
 
 _supabase_client: Optional[Client] = None
 _supabase_admin_client: Optional[Client] = None
 
 
 def _v(obj: Any, key: str, default: Any = None) -> Any:
-    """Read a field from either a dict or a Pydantic model."""
+    """Read a field from either a dict or a Pydantic model, unwrapping Enums."""
     if obj is None:
         return default
-    if isinstance(obj, dict):
-        return obj.get(key, default)
-    return getattr(obj, key, default)
+    val = obj.get(key, default) if isinstance(obj, dict) else getattr(obj, key, default)
+    if isinstance(val, Enum):
+        return val.value
+    return val
 
 
 def get_supabase_client(use_admin: bool = False) -> Optional[Client]:
     """Get or create a Supabase client (singleton)."""
     global _supabase_client, _supabase_admin_client
 
+    url = _get_supabase_url()
+    service_key = _get_supabase_service_key()
+    anon_key = _get_supabase_anon_key()
+
     if use_admin:
         if _supabase_admin_client is None:
-            if not SUPABASE_URL or not SUPABASE_KEY:
+            if not url or not service_key:
                 logger.warning("Supabase admin credentials not configured")
                 return None
-            _supabase_admin_client = create_client(SUPABASE_URL, SUPABASE_KEY)
+            _supabase_admin_client = create_client(url, service_key)
         return _supabase_admin_client
 
     if _supabase_client is None:
-        key = SUPABASE_ANON_KEY or SUPABASE_KEY
-        if not SUPABASE_URL or not key:
+        key = anon_key or service_key
+        if not url or not key:
             logger.warning("Supabase credentials not configured")
             return None
-        _supabase_client = create_client(SUPABASE_URL, key)
+        _supabase_client = create_client(url, key)
     return _supabase_client
 
 
 def is_supabase_configured() -> bool:
     """True when SUPABASE_URL + service key are available."""
-    return bool(SUPABASE_URL and SUPABASE_KEY)
+    return bool(_get_supabase_url() and _get_supabase_service_key())
 
 
 class SupabaseProjectService:

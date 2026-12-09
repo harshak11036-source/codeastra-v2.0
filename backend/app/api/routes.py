@@ -424,6 +424,7 @@ async def analyse_request(request: AnalyseRequest):
         "vagueTerms": vague_terms,
         "checklist": checklist,
         "questions": questions,
+        "serviceTiers": tiers,
         "version": 1,
         "createdAt": created_at,
         "updatedAt": created_at
