@@ -1,0 +1,117 @@
+"""
+Repository - single data-access layer for projects.
+
+- When Supabase is configured (SUPABASE_URL + SUPABASE_SERVICE_KEY) projects
+  are read/written from PostgreSQL via Supabase.
+- Otherwise the app falls back to the in-memory dict mirrored to
+  backend/data/projects.json (unchanged legacy behaviour).
+
+Routes should call get_project_data() / save_project() instead of touching
+projects_db directly.
+"""
+
+import logging
+from typing import Any, Dict, Optional
+
+from app.models.project import (
+    ChecklistItem,
+    ClientQuestion,
+    Requirement,
+    VagueTerm,
+    projects_db,
+)
+from app.services.persistence import load_projects, save_projects
+
+logger = logging.getLogger(__name__)
+
+_supabase_service = None
+_checked = False
+
+
+def _get_supabase_service():
+    """Lazily resolve the Supabase service (or None when unavailable)."""
+    global _supabase_service, _checked
+    if _checked:
+        return _supabase_service
+
+    _checked = True
+    from app.services.supabase_client import (
+        SupabaseProjectService,
+        is_supabase_configured,
+    )
+
+    if not is_supabase_configured():
+        logger.info("Supabase not configured; using file-backed persistence")
+        _supabase_service = None
+        return None
+
+    try:
+        _supabase_service = SupabaseProjectService(use_admin=True)
+        logger.info("Supabase persistence enabled")
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.warning("Supabase init failed (%s); using file persistence", exc)
+        _supabase_service = None
+    return _supabase_service
+
+
+def init_storage(db: Dict[str, Any]) -> int:
+    """Initialise local storage. Supabase-backed data loads lazily per request."""
+    if _get_supabase_service() is not None:
+        return 0
+    return load_projects(db)
+
+
+def _normalize(project: Dict[str, Any]) -> Dict[str, Any]:
+    """Coerce related collections into Pydantic models (routes expect them)."""
+    project = dict(project)
+    project["requirements"] = [
+        r if isinstance(r, Requirement) else Requirement.model_validate(r)
+        for r in project.get("requirements") or []
+    ]
+    project["vagueTerms"] = [
+        v if isinstance(v, VagueTerm) else VagueTerm.model_validate(v)
+        for v in project.get("vagueTerms") or []
+    ]
+    project["checklist"] = [
+        c if isinstance(c, ChecklistItem) else ChecklistItem.model_validate(c)
+        for c in project.get("checklist") or []
+    ]
+    project["questions"] = [
+        q if isinstance(q, ClientQuestion) else ClientQuestion.model_validate(q)
+        for q in project.get("questions") or []
+    ]
+    return project
+
+
+async def get_project_data(project_id: str) -> Optional[Dict[str, Any]]:
+    """Fetch a project (Supabase first, in-memory cache fallback)."""
+    service = _get_supabase_service()
+    if service is not None:
+        try:
+            data = await service.get_project(project_id)
+        except Exception as exc:
+            logger.warning("Supabase read failed; falling back to cache: %s", exc)
+            data = None
+        if data is not None:
+            normalized = _normalize(data)
+            projects_db[project_id] = normalized
+            return normalized
+        # Not found in Supabase; only use the local cache when Supabase
+        # might be temporarily unavailable (avoid ghost projects).
+        return None
+
+    project = projects_db.get(project_id)
+    return _normalize(project) if project else None
+
+
+async def save_project(project: Dict[str, Any]) -> None:
+    """Persist a project (Supabase when configured, else JSON file)."""
+    projects_db[project["id"]] = project
+    service = _get_supabase_service()
+    if service is not None:
+        try:
+            await service.upsert_project(project)
+            return
+        except Exception as exc:
+            logger.error("Supabase write failed (kept in memory only): %s", exc)
+    save_projects(projects_db)

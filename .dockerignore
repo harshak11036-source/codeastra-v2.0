@@ -1,0 +1,14 @@
+.git/
+.gitignore
+**/node_modules/
+**/venv/
+**/.venv/
+**/__pycache__/
+**/*.pyc
+frontend/dist/
+backend/data/
+*.log
+.env
+.env.*
+!.env.example
+supabase/.temp/

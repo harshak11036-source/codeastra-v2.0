@@ -1,0 +1,60 @@
+"""
+Persistence - file-backed storage so projects survive backend restarts.
+
+Projects live in an in-memory dict (projects_db). On every mutation we
+mirror the whole database to backend/data/projects.json (atomic write),
+and on startup we load it back. The file is small (a few KB per project)
+so writing the full snapshot each time is cheap and always consistent.
+"""
+
+import json
+import logging
+import os
+import tempfile
+from pathlib import Path
+from typing import Any, Dict
+
+logger = logging.getLogger(__name__)
+
+_DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+_FILE = _DATA_DIR / "projects.json"
+
+
+def _default(obj: Any) -> Any:
+    """JSON encoder for Pydantic models and arbitrary objects."""
+    if hasattr(obj, "model_dump"):
+        return obj.model_dump(mode="json")
+    return str(obj)
+
+
+def load_projects(projects_db: Dict[str, dict]) -> int:
+    """Load persisted projects into the in-memory db. Returns count loaded."""
+    try:
+        if not _FILE.is_file():
+            return 0
+        data = json.loads(_FILE.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            projects_db.update(data)
+            return len(data)
+        logger.warning("Persisted projects file has unexpected shape; ignoring")
+    except Exception as exc:
+        logger.warning("Failed to load persisted projects: %s", exc)
+    return 0
+
+
+def save_projects(projects_db: Dict[str, dict]) -> None:
+    """Atomically persist the whole in-memory db to disk (best effort)."""
+    try:
+        _DATA_DIR.mkdir(parents=True, exist_ok=True)
+        snapshot = json.dumps(projects_db, default=_default, indent=2)
+        fd, tmp_path = tempfile.mkstemp(dir=_DATA_DIR, prefix="projects-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(snapshot)
+            os.replace(tmp_path, _FILE)
+        finally:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+    except Exception as exc:
+        # Persistence is best-effort; never break the API because of it.
+        logger.warning("Failed to persist projects: %s", exc)

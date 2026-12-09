@@ -1,0 +1,53 @@
+# ============================================================
+# BriefReady - Production Docker Compose
+#
+#   docker compose -f docker-compose.prod.yml up --build -d
+#
+# Frontend: http://localhost:3000  (nginx, proxies /api -> backend)
+# Backend:  http://localhost:8000  (FastAPI)
+#
+# Database: Supabase (cloud) - configured via .env
+# If SUPABASE_* is unset, the backend falls back to file storage
+# persisted in the "backend_data" volume.
+# ============================================================
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - PORT=8000
+      # CORS: nginx proxies same-origin, but allow direct API calls too
+      - CORS_ORIGINS=http://localhost:3000,http://localhost:8000
+    volumes:
+      # File-based fallback persistence (used only when Supabase is off)
+      - backend_data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Leave empty: nginx proxies /api to the backend container
+        VITE_API_BASE_URL: ""
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  backend_data:

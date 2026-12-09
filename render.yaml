@@ -1,0 +1,36 @@
+# Render Blueprint - BriefReady Backend (FastAPI/Docker)
+# Deploy: Render Dashboard -> New -> Blueprint -> connect this repo
+# or drag this file into the dashboard.
+#
+# After deploy, copy the service URL and set it as
+# VITE_API_BASE_URL in Vercel: https://<service>.onrender.com/api
+
+services:
+  - type: web
+    name: briefready-api
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_API_BASE
+        value: http://127.0.0.1:3001/v1
+      - key: LLM_MODEL
+        value: gpt-oss-20b
+      - key: LLM_TIMEOUT
+        value: "120"
+      - key: DEBUG
+        value: "false"
+      - key: CORS_ORIGINS
+        value: https://your-app.vercel.app

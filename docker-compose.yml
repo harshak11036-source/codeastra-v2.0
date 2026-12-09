@@ -1,0 +1,59 @@
+# ============================================================
+# BriefReady - Local Docker Compose
+#
+#   docker compose up --build
+#
+# Frontend: http://localhost:3000
+# Backend:  http://localhost:8000  (docs: /api/docs)
+#
+# The backend uses Supabase when SUPABASE_URL/SUPABASE_SERVICE_KEY
+# are set in .env; otherwise projects persist to the
+# "backend_data" volume (backend/data/projects.json).
+#
+# Optional local Postgres stack (not used by the app code):
+#   docker compose --profile localdb up -d
+# ============================================================
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - PORT=8000
+      - CORS_ORIGINS=http://localhost:5173,http://localhost:3000,http://localhost:8000
+    volumes:
+      - ./backend/app:/app/app
+      - backend_data:/app/data
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # ---------- Optional local Postgres (profile: localdb) ----------
+  db:
+    image: postgres:15
+    profiles: ["localdb"]
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: pass
+      POSTGRES_DB: briefready
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+volumes:
+  backend_data:
+  pg_data:
