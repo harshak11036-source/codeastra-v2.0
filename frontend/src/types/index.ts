@@ -91,4 +91,17 @@ export interface ProjectBrief {
   clientCpk?: string;
 }
 
+export interface ProjectSummary {
+  id: string;
+  projectName: string;
+  createdAt?: string;
+  updatedAt?: string;
+  version: number;
+  clientBudget?: number;
+  selectedTier?: string;
+  requirementCount?: number;
+  questionCount?: number;
+  answeredCount?: number;
+}
+
 export interface AnalysisResult extends Omit<ProjectBrief, "createdAt" | "updatedAt" | "version" | "serviceTiers"> {}

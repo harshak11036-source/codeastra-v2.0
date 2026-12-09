@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter, CardDescription } from "@/components/ui/Card";
 import { StatusChip } from "@/components/ui/StatusChip";
-import { ProgressViewSimple } from "@/components/ui/ProgressViewSimple";
+import { StepFlow } from "@/components/ui/StepFlow";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { TextArea } from "@/components/ui/TextArea";
@@ -44,9 +44,6 @@ export function ClientQuestionnairePage() {
       .catch((err) => setError(err.message || "Failed to load project"))
       .finally(() => setLoading(false));
   }, [projectId]);
-
-  const steps = 3;
-  const currentStep = 2;
 
   const handleAnswerChange = (questionId: string, answer: string) => {
     setAnswers((prev) => ({ ...prev, [questionId]: answer }));
@@ -158,7 +155,7 @@ export function ClientQuestionnairePage() {
 
           {/* Progress */}
           <div className="mb-8">
-            <ProgressViewSimple currentStep={currentStep} totalSteps={steps} label="Client Input" />
+            <StepFlow currentStep={2} />
             <div className="mt-4 h-2 bg-slate-100 rounded-full overflow-hidden">
               <div
                 className="h-full bg-brand-600 transition-all duration-500 ease-out"

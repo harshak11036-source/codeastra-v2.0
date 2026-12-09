@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { StatusChip } from "@/components/ui/StatusChip";
-import { ProgressViewSimple } from "@/components/ui/ProgressViewSimple";
+import { StepFlow } from "@/components/ui/StepFlow";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/Alert";
@@ -27,6 +27,7 @@ export function BriefPage() {
   const [editingChecklistDesc, setEditingChecklistDesc] = useState("");
   const [saving, setSaving] = useState(false);
   const saveInFlight = useRef(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -117,6 +118,31 @@ export function BriefPage() {
     });
   };
 
+  const handleCopyClientLink = async () => {
+    if (!projectId) return;
+    const url = `${window.location.origin}/client/${projectId}`;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        // Fallback for older browsers / non-secure contexts.
+        const textarea = document.createElement("textarea");
+        textarea.value = url;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textarea);
+      }
+      setCopyState("copied");
+    } catch (err) {
+      console.error("Failed to copy client link:", err);
+      setCopyState("error");
+    }
+    window.setTimeout(() => setCopyState("idle"), 2500);
+  };
+
   if (loading) {
     return (
       <div className="page">
@@ -150,11 +176,11 @@ export function BriefPage() {
     );
   }
 
-  const steps = 3;
   // Step 3 = final brief once the client has submitted any answers.
-  const hasClientAnswers = Object.values(brief.clientAnswers || {}).some(
-    (answer) => typeof answer === "string" && answer.trim() !== "",
-  );
+  const hasClientAnswers = brief.questions.some((question) => {
+    const answer = brief.clientAnswers?.[question.id];
+    return typeof answer === "string" && answer.trim() !== "";
+  });
   const currentStep = hasClientAnswers ? 3 : 1;
 
   const confirmedCount = brief.requirements.filter(r => r.classification === "confirmed").length;
@@ -162,6 +188,12 @@ export function BriefPage() {
   const missingCount = brief.requirements.filter(r => r.classification === "missing").length;
   const completedChecklist = brief.checklist.filter(c => c.status === "confirmed").length;
   const totalChecklist = brief.checklist.length;
+
+  const answeredQuestions = brief.questions.filter((question) => {
+    const answer = brief.clientAnswers?.[question.id];
+    return typeof answer === "string" && answer.trim() !== "";
+  });
+  const unansweredCount = Math.max(0, brief.questions.length - answeredQuestions.length);
 
   return (
     <div className="page">
@@ -205,6 +237,13 @@ export function BriefPage() {
               <Link to={`/client/${projectId}`}>
                 <Button variant="secondary" size="sm" disabled={isEditing}>Client Questionnaire</Button>
               </Link>
+              <Button variant="outline" size="sm" onClick={handleCopyClientLink} disabled={isEditing}>
+                {copyState === "copied"
+                  ? "Link Copied!"
+                  : copyState === "error"
+                  ? "Copy Failed"
+                  : "Copy Client Link"}
+              </Button>
               <div className="hidden sm:block w-px h-8 bg-slate-200 mx-1" />
               <Button variant="primary" size="sm" onClick={() => handleExport("pdf")} disabled={exporting !== null || isEditing}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="mr-2">
@@ -218,11 +257,7 @@ export function BriefPage() {
           </div>
 
           {/* Progress */}
-          <ProgressViewSimple
-            currentStep={currentStep}
-            totalSteps={steps}
-            label={hasClientAnswers ? "Final Brief" : "Project Analysis"}
-          />
+          <StepFlow currentStep={currentStep} />
 
           {/* Quick Stats */}
           <div className="grid gap-4 md:grid-cols-4 mb-8">
@@ -510,6 +545,56 @@ export function BriefPage() {
                   </div>
                 </CardContent>
               </Card>
+
+              {/* Client Answers */}
+              {hasClientAnswers && (
+                <Card>
+                  <CardHeader>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <CardTitle>Client Answers</CardTitle>
+                        <CardDescription>
+                          {answeredQuestions.length} of {brief.questions.length} answered
+                          {unansweredCount > 0
+                            ? ` · ${unansweredCount} still open`
+                            : " · all questions answered"}
+                        </CardDescription>
+                      </div>
+                      <Link to={`/client/${projectId}`}>
+                        <Button variant="ghost" size="sm">Edit Answers</Button>
+                      </Link>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3">
+                      {answeredQuestions.map((question) => (
+                        <div
+                          key={question.id}
+                          className="rounded-lg border border-slate-200 bg-slate-25 p-4"
+                        >
+                          <p className="text-sm font-medium text-slate-900">{question.question}</p>
+                          <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">
+                            {brief.clientAnswers?.[question.id]}
+                          </p>
+                        </div>
+                      ))}
+                      {unansweredCount > 0 && (
+                        <p className="text-xs text-slate-500">
+                          {unansweredCount} question{unansweredCount === 1 ? "" : "s"} still
+                          unanswered —{" "}
+                          <Link
+                            to={`/client/${projectId}`}
+                            className="font-medium text-brand-600 hover:underline"
+                          >
+                            open the questionnaire
+                          </Link>
+                          .
+                        </p>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
 
               {/* Questions Preview */}
               <Card>

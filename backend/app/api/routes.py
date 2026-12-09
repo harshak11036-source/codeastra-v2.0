@@ -10,7 +10,7 @@ import re
 import uuid
 
 from app.models.project import (
-    AnalyseRequest, AnalysisResult, ProjectBrief, ClientAnswerSubmission,
+    AnalyseRequest, AnalysisResult, ProjectBrief, ProjectSummary, ClientAnswerSubmission,
     BulkAnswerSubmission, ServiceTierSelection, AnalysisUpdate,
     UpdatedRequirement, UpdatedChecklistItem,
     Requirement, VagueTerm, ChecklistItem, ClientQuestion, ServiceTier,
@@ -19,7 +19,11 @@ from app.models.project import (
     RequirementType, Classification, Importance, QuestionType, ServiceTierName
 )
 from app.services.llm_service import llm_enhance_analysis
-from app.services.repository import get_project_data, save_project
+from app.services.repository import (
+    get_project_data,
+    list_project_summaries,
+    save_project,
+)
 
 api_router = APIRouter()
 
@@ -443,6 +447,15 @@ async def analyse_request(request: AnalyseRequest):
         estimatedPrice=BudgetRange(min=15000, max=85000, currency="USD") if request.client_budget is None else None,
         estimatedTimeline=TimelineRange(min="4 weeks", max="16 weeks")
     )
+
+
+@api_router.get("/projects", response_model=List[ProjectSummary])
+async def list_projects(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+):
+    """List recent projects for the home-page history."""
+    return await list_project_summaries(limit=limit, offset=offset)
 
 
 @api_router.get("/projects/{project_id}", response_model=ProjectBrief)

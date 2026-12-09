@@ -1,4 +1,4 @@
-import { type AnalysisResult, type ProjectBrief, type VagueTerm, type Requirement, type ServiceTier } from "@/types";
+import { type AnalysisResult, type ProjectBrief, type ProjectSummary, type VagueTerm, type Requirement, type ServiceTier } from "@/types";
 
 // Use VITE_API_BASE_URL when set (Vercel/Supabase/separate-host deployments),
 // otherwise fall back to same-origin "/api" (Vite proxy in dev, nginx in Docker).
@@ -107,6 +107,21 @@ export async function getProject(projectId: string): Promise<ProjectBrief> {
     clientAnswers: result.clientAnswers || {},
     selectedTier: result.selectedTier || undefined,
   };
+}
+
+/**
+ * List recent projects (newest first) for the home-page history.
+ */
+export async function listProjects(limit = 20): Promise<ProjectSummary[]> {
+  const response = await fetch(`${API_BASE}/projects?limit=${limit}`);
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: "Unknown error" }));
+    throw new Error(toErrorMessage(error, "Failed to list projects"));
+  }
+
+  const result = await response.json();
+  return Array.isArray(result) ? result : [];
 }
 
 /**

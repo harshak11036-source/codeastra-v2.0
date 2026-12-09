@@ -382,8 +382,8 @@ class SupabaseProjectService:
         try:
             result = (
                 self.client.table("projects")
-                .select("id,project_name,created_at,updated_at,version,client_budget")
-                .order("created_at", desc=True)
+                .select("id,project_name,created_at,updated_at,version,client_budget,selected_tier")
+                .order("updated_at", desc=True)
                 .range(offset, offset + limit - 1)
                 .execute()
             )

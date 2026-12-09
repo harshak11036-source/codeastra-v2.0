@@ -1,8 +1,22 @@
 import * as React from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Image, FeatureIllustration, LogoCloudItem } from "@/components/ui/Image";
+import { listProjects } from "@/lib/api";
+import { ProjectSummary } from "@/types";
+
+function formatProjectDate(value?: string) {
+  if (!value) return "recently";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "recently";
+  return date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
 
 const features = [
   {
@@ -80,6 +94,23 @@ const features = [
 ];
 
 export function HomePage() {
+  const [recentProjects, setRecentProjects] = useState<ProjectSummary[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    listProjects(6)
+      .then((projects) => {
+        if (!cancelled) setRecentProjects(projects);
+      })
+      .catch((err) => {
+        // History is a convenience; never block the marketing page on it.
+        console.warn("Could not load recent projects:", err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <div className="page">
       {/* Hero Section */}
@@ -120,6 +151,62 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Recent Projects */}
+      {recentProjects.length > 0 && (
+        <section className="section bg-slate-50">
+          <div className="container">
+            <header className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h2 className="text-3xl font-extrabold tracking-tight mb-2">
+                  Recent Projects
+                </h2>
+                <p className="text-slate-600">
+                  Pick up where you left off — every brief is saved on the server.
+                </p>
+              </div>
+              <Link to="/analyze">
+                <Button variant="outline">New analysis</Button>
+              </Link>
+            </header>
+
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {recentProjects.map((project) => (
+                <Link key={project.id} to={`/brief/${project.id}`} className="group">
+                  <Card className="h-full p-5 transition-all group-hover:border-brand-300 group-hover:shadow-md">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="truncate font-semibold text-slate-900 group-hover:text-brand-700">
+                          {project.projectName}
+                        </h3>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Updated {formatProjectDate(project.updatedAt || project.createdAt)}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                        {project.answeredCount && project.answeredCount > 0
+                          ? "Final brief"
+                          : `v${project.version}`}
+                      </span>
+                    </div>
+                    <p className="mt-4 text-xs text-slate-500">
+                      {project.requirementCount != null
+                        ? `${project.requirementCount} requirements`
+                        : "Open project"}
+                      {project.questionCount != null
+                        ? ` · ${project.questionCount} questions`
+                        : ""}
+                      {project.answeredCount != null && project.answeredCount > 0
+                        ? ` · ${project.answeredCount} answered`
+                        : ""}
+                    </p>
+                  </Card>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Features */}
       <section className="section bg-white">

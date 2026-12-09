@@ -157,6 +157,21 @@ class AnalysisResult(BaseModel):
     estimatedTimeline: Optional[TimelineRange] = None
 
 
+class ProjectSummary(BaseModel):
+    """Lightweight project row for history / dashboard listings."""
+
+    id: str
+    projectName: str
+    createdAt: Optional[str] = None
+    updatedAt: Optional[str] = None
+    version: int = 1
+    clientBudget: Optional[float] = None
+    selectedTier: Optional[str] = None
+    requirementCount: Optional[int] = None
+    questionCount: Optional[int] = None
+    answeredCount: Optional[int] = None
+
+
 class ClientAnswerSubmission(BaseModel):
     """Model for submitting client answers"""
     questionId: str

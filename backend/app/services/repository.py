@@ -11,7 +11,7 @@ projects_db directly.
 """
 
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from app.models.project import (
     ChecklistItem,
@@ -106,3 +106,57 @@ async def save_project(project: Dict[str, Any]) -> None:
         await service.upsert_project(project)
         return
     save_projects(projects_db)
+
+
+def _summary_from_project(project: Dict[str, Any]) -> Dict[str, Any]:
+    """Build a lightweight, API-shaped summary for one project."""
+    normalized = _normalize(project)
+    answers = normalized.get("clientAnswers") or {}
+    return {
+        "id": normalized.get("id"),
+        "projectName": normalized.get("projectName") or "Untitled Project",
+        "createdAt": normalized.get("createdAt"),
+        "updatedAt": normalized.get("updatedAt"),
+        "version": int(normalized.get("version") or 1),
+        "clientBudget": normalized.get("clientBudget"),
+        "selectedTier": normalized.get("selectedTier"),
+        "requirementCount": len(normalized.get("requirements") or []),
+        "questionCount": len(normalized.get("questions") or []),
+        "answeredCount": sum(
+            1 for answer in answers.values()
+            if isinstance(answer, str) and answer.strip()
+        ),
+    }
+
+
+async def list_project_summaries(
+    limit: int = 20, offset: int = 0
+) -> List[Dict[str, Any]]:
+    """Return recent projects, newest first, for the home-page history list."""
+    service = _get_supabase_service()
+    if service is not None:
+        rows = await service.list_projects(limit=limit, offset=offset)
+        return [
+            {
+                "id": row.get("id"),
+                "projectName": row.get("project_name") or "Untitled Project",
+                "createdAt": row.get("created_at"),
+                "updatedAt": row.get("updated_at"),
+                "version": int(row.get("version") or 1),
+                "clientBudget": row.get("client_budget"),
+                "selectedTier": row.get("selected_tier"),
+            }
+            for row in rows
+            if row.get("id")
+        ]
+
+    summaries = [
+        _summary_from_project(project)
+        for project in projects_db.values()
+        if project
+    ]
+    summaries.sort(
+        key=lambda item: item.get("updatedAt") or item.get("createdAt") or "",
+        reverse=True,
+    )
+    return summaries[offset: offset + limit]

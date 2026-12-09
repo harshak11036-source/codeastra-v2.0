@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { Select } from "@/components/ui/Select";
 import { ProgressView } from "@/components/ui/ProgressView";
+import { StepFlow } from "@/components/ui/StepFlow";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/Alert";
 import { Image, FeatureIllustration } from "@/components/ui/Image";
 import { analyseRequest } from "@/lib/api";
@@ -130,6 +131,8 @@ export function AnalyzePage() {
               We'll pull out requirements, flag the vague stuff, and give you a brief you can actually use.
             </p>
           </header>
+
+          <StepFlow currentStep={1} />
 
           <div className="grid gap-8 lg:grid-cols-4">
             {/* Main Form */}
