@@ -1286,7 +1286,21 @@ export function BriefPage() {
                               <Badge variant="success" className="text-xs px-2 py-1">Recommended</Badge>
                             </div>
                           )}
-                          <h4 className="tier-name font-bold text-slate-900 capitalize mb-1">{tier.name}</h4>
+                          <h4 className="tier-name font-bold text-slate-900 mb-1">
+                            {tier.tierNumber && (
+                              <span className="block text-xs font-semibold uppercase tracking-wide text-brand-600">
+                                Tier {tier.tierNumber}
+                                {tier.tierNumber === 1
+                                  ? " (Highest)"
+                                  : tier.tierNumber === 2
+                                  ? " (Mid)"
+                                  : tier.tierNumber === 3
+                                  ? " (Basic)"
+                                  : ""}
+                              </span>
+                            )}
+                            <span className="capitalize">{tier.name}</span>
+                          </h4>
                           <p className="tier-description text-sm text-slate-600 mb-4">{tier.description}</p>
                           <div className="space-y-2 mb-4">
                             <div className="tier-price flex items-baseline gap-1">

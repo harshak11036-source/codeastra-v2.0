@@ -731,6 +731,20 @@ async def get_project(project_id: str):
         [project.get("originalRequest") or "", *question_texts],
         vague_terms,
     )
+    glossary_definitions = {
+        str(entry.get("term", "")).strip().lower(): entry.get("definition")
+        for entry in glossary
+        if entry.get("term")
+    }
+    for term in vague_terms:
+        current = get_field(term, "definition")
+        if not current:
+            resolved = glossary_definitions.get(str(get_field(term, "term", "")).strip().lower())
+            if resolved:
+                if isinstance(term, dict):
+                    term["definition"] = resolved
+                else:
+                    term.definition = resolved
 
     # Keep the generated document available to exports and the rich editor.
     project["serviceTiers"] = tiers
