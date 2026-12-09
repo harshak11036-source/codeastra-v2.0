@@ -45,7 +45,7 @@ export function ClientQuestionnairePage() {
       .finally(() => setLoading(false));
   }, [projectId]);
 
-  const steps = 4;
+  const steps = 3;
   const currentStep = 2;
 
   const handleAnswerChange = (questionId: string, answer: string) => {
@@ -83,6 +83,10 @@ export function ClientQuestionnairePage() {
 
   const answeredCount = Object.keys(answers).filter(k => answers[k]?.trim()).length;
   const allAnswered = questions.length > 0 && questions.every((q) => answers[q.id]?.trim());
+  // Allow submitting what the client has so far; unanswered questions can be
+  // filled in later (answers auto-save individually as well).
+  const canSubmit = answeredCount > 0;
+  const remainingCount = Math.max(0, questions.length - answeredCount);
   const progressPercent = questions.length > 0 ? Math.round((answeredCount / questions.length) * 100) : 0;
 
   const goToQuestion = (index: number) => {
@@ -423,13 +427,18 @@ export function ClientQuestionnairePage() {
                   <Link to={`/brief/${projectId}`}>
                     <Button variant="outline">Back to Brief</Button>
                   </Link>
+                  {canSubmit && !allAnswered && (
+                    <p className="text-xs text-slate-500 sm:mr-auto self-center">
+                      {remainingCount} question{remainingCount === 1 ? "" : "s"} left — you can still submit now.
+                    </p>
+                  )}
                   <Button
                     variant="primary"
                     size="lg"
                     className="btn-full sm:btn-auto"
-                    disabled={!allAnswered || submitting !== null || submittingBulk}
+                    disabled={!canSubmit || submitting !== null || submittingBulk}
                     onClick={async () => {
-                      if (!projectId || !allAnswered || bulkInFlight.current) return;
+                      if (!projectId || !canSubmit || bulkInFlight.current) return;
                       bulkInFlight.current = true;
                       setSubmittingBulk(true);
                       try {
@@ -450,7 +459,7 @@ export function ClientQuestionnairePage() {
                       ? "Submitting…"
                       : allAnswered
                       ? "Submit All Answers"
-                      : "Complete All Questions to Submit"}
+                      : "Submit Answers & View Step 3"}
                   </Button>
                 </CardFooter>
               </Card>

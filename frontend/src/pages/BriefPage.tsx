@@ -151,7 +151,11 @@ export function BriefPage() {
   }
 
   const steps = 3;
-  const currentStep = 1;
+  // Step 3 = final brief once the client has submitted any answers.
+  const hasClientAnswers = Object.values(brief.clientAnswers || {}).some(
+    (answer) => typeof answer === "string" && answer.trim() !== "",
+  );
+  const currentStep = hasClientAnswers ? 3 : 1;
 
   const confirmedCount = brief.requirements.filter(r => r.classification === "confirmed").length;
   const unclearCount = brief.requirements.filter(r => r.classification === "unclear").length;
@@ -214,7 +218,11 @@ export function BriefPage() {
           </div>
 
           {/* Progress */}
-          <ProgressViewSimple currentStep={currentStep} totalSteps={steps} label="Project Analysis" />
+          <ProgressViewSimple
+            currentStep={currentStep}
+            totalSteps={steps}
+            label={hasClientAnswers ? "Final Brief" : "Project Analysis"}
+          />
 
           {/* Quick Stats */}
           <div className="grid gap-4 md:grid-cols-4 mb-8">
