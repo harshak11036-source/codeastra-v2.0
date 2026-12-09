@@ -17,47 +17,11 @@ import {
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") || "/api";
 
 // ---------------------------------------------------------------------------
-// Optional API keys (stored only in this browser, sent per request)
+// Request helpers
 // ---------------------------------------------------------------------------
-
-export interface ApiKeySettings {
-  apiKey?: string;
-  apiBase?: string;
-  model?: string;
-  searchKey?: string;
-}
-
-const API_KEYS_STORAGE = "briefready:apiKeys";
-
-export function getApiKeySettings(): ApiKeySettings {
-  if (typeof window === "undefined") return {};
-  try {
-    const raw = window.localStorage.getItem(API_KEYS_STORAGE);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as ApiKeySettings;
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-export function saveApiKeySettings(settings: ApiKeySettings): void {
-  if (typeof window === "undefined") return;
-  const cleaned: ApiKeySettings = {};
-  if (settings.apiKey?.trim()) cleaned.apiKey = settings.apiKey.trim();
-  if (settings.apiBase?.trim()) cleaned.apiBase = settings.apiBase.trim();
-  if (settings.model?.trim()) cleaned.model = settings.model.trim();
-  if (settings.searchKey?.trim()) cleaned.searchKey = settings.searchKey.trim();
-  window.localStorage.setItem(API_KEYS_STORAGE, JSON.stringify(cleaned));
-}
 
 function apiHeaders(extra?: Record<string, string>): Headers {
   const headers = new Headers({ "Content-Type": "application/json" });
-  const keys = getApiKeySettings();
-  if (keys.apiKey) headers.set("x-llm-api-key", keys.apiKey);
-  if (keys.apiBase) headers.set("x-llm-api-base", keys.apiBase);
-  if (keys.model) headers.set("x-llm-model", keys.model);
-  if (keys.searchKey) headers.set("x-search-api-key", keys.searchKey);
   Object.entries(extra || {}).forEach(([key, value]) => headers.set(key, value));
   return headers;
 }
@@ -421,17 +385,16 @@ export async function resetDocument(
 }
 
 // ---------------------------------------------------------------------------
-// References & consultations & settings
+// References & consultations
 // ---------------------------------------------------------------------------
 
 export async function refreshReferences(
   projectId: string,
-  searchKey?: string,
 ): Promise<{ references: ReferenceSite[]; source: string }> {
   const response = await fetch(`${API_BASE}/projects/${projectId}/references/refresh`, {
     method: "POST",
     headers: apiHeaders(),
-    body: JSON.stringify({ searchKey: searchKey || undefined }),
+    body: JSON.stringify({}),
   });
   if (!response.ok) {
     const error = await response.json().catch(() => ({ detail: "Unknown error" }));
@@ -455,26 +418,6 @@ export async function createConsultation(
   if (!response.ok) {
     const error = await response.json().catch(() => ({ detail: "Unknown error" }));
     throw new Error(toErrorMessage(error, "Failed to book consultation"));
-  }
-  return response.json();
-}
-
-export interface SettingsTestResult {
-  llm: { ok: boolean; model?: string; message: string };
-  search: { ok: boolean; message: string };
-}
-
-export async function testConnection(
-  payload?: { apiKey?: string; apiBase?: string; model?: string; searchKey?: string },
-): Promise<SettingsTestResult> {
-  const response = await fetch(`${API_BASE}/settings/test`, {
-    method: "POST",
-    headers: apiHeaders(),
-    body: JSON.stringify(payload || {}),
-  });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ detail: "Unknown error" }));
-    throw new Error(toErrorMessage(error, "Failed to test connection"));
   }
   return response.json();
 }

@@ -2,7 +2,7 @@
 API routes for BriefReady
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import JSONResponse
 from typing import Optional, Dict, Any, List
 from datetime import datetime, timedelta
@@ -21,9 +21,8 @@ from app.models.project import (
     generate_requirement_id, generate_checklist_id,
     RequirementType, Classification, Importance, QuestionType, ServiceTierName,
     ConsultationRequestModel, ConsultationBooking, DocumentUpdate,
-    SettingsTestRequest, GlossaryTerm, ReferenceSite, ComplexityEstimate,
+    GlossaryTerm, ReferenceSite, ComplexityEstimate,
     BudgetAlignment, ChecklistCreate, ChecklistUpdate, ChecklistReorder,
-    ReferenceRefreshRequest,
 )
 from app.services.llm_service import llm_enhance_analysis
 from app.services.repository import (
@@ -540,44 +539,24 @@ def budget_alignment_for(tiers: list, budget: Optional[float]) -> Optional[Dict[
     return {"recommendedTier": recommended.name.value, "suggestions": suggestions}
 
 
-def _llm_overrides(http_request: Request) -> Dict[str, Optional[str]]:
-    """Per-request API-key overrides supplied by the settings dialog."""
-    def header(name: str) -> Optional[str]:
-        value = (http_request.headers.get(name) or "").strip()
-        return value or None
-
-    return {
-        "api_key": header("x-llm-api-key"),
-        "api_base": header("x-llm-api-base"),
-        "model": header("x-llm-model"),
-    }
-
-
-def _search_key(http_request: Request) -> Optional[str]:
-    return (
-        (http_request.headers.get("x-search-api-key") or "").strip()
-        or os.getenv("TAVILY_API_KEY", "").strip()
-        or None
-    )
+def _env_search_key() -> Optional[str]:
+    """Optional server-side Tavily key; never supplied by the browser."""
+    return os.getenv("TAVILY_API_KEY", "").strip() or None
 
 
 @api_router.post("/analyse", response_model=AnalysisResult)
-async def analyse_request(payload: AnalyseRequest, http_request: Request):
+async def analyse_request(payload: AnalyseRequest):
     """
     Analyze a client request and extract structured requirements.
     """
     project_id = generate_id()
     created_at = datetime.utcnow().isoformat()
-    overrides = _llm_overrides(http_request)
 
     # Try the LLM-enhanced analysis first; fall back to rules on any failure.
     llm = await llm_enhance_analysis(
         payload.request_text,
         payload.project_name,
         payload.client_budget,
-        api_key=overrides["api_key"],
-        api_base=overrides["api_base"],
-        model=overrides["model"],
     )
 
     if llm:
@@ -642,7 +621,7 @@ async def analyse_request(payload: AnalyseRequest, http_request: Request):
             "requirements": requirements,
             "vagueTerms": vague_terms,
         },
-        search_api_key=_search_key(http_request),
+        search_api_key=_env_search_key(),
     )
 
     # Create project
@@ -1151,18 +1130,13 @@ async def reset_document(project_id: str):
 # ---------------------------------------------------------------------------
 
 @api_router.post("/projects/{project_id}/references/refresh")
-async def refresh_references(
-    project_id: str,
-    payload: ReferenceRefreshRequest,
-    http_request: Request,
-):
-    """Refresh the reference gallery (live search with a key, curated otherwise)."""
+async def refresh_references(project_id: str):
+    """Refresh the reference gallery (live with a server key, curated otherwise)."""
     project = await get_project_data(project_id)
     if project is None:
         raise HTTPException(status_code=404, detail="Project not found")
 
-    key = (payload.searchKey or "").strip() or _search_key(http_request)
-    references = await fetch_references(project, search_api_key=key)
+    references = await fetch_references(project, search_api_key=_env_search_key())
     project["references"] = references
     _touch(project)
     await save_project(project)
@@ -1267,75 +1241,6 @@ async def read_consultation(booking_id: str):
     if booking is None:
         raise HTTPException(status_code=404, detail="Consultation not found")
     return ConsultationBooking.model_validate(booking)
-
-
-# ---------------------------------------------------------------------------
-# API-key settings
-# ---------------------------------------------------------------------------
-
-@api_router.post("/settings/test")
-async def test_settings(payload: SettingsTestRequest):
-    """Validate the optional LLM and search keys supplied by the settings UI.
-
-    Keys are used for this request only; they are never stored or logged.
-    """
-    llm_key = (payload.apiKey or os.getenv("LLM_API_KEY", "")).strip()
-    llm_base = (payload.apiBase or os.getenv("LLM_API_BASE", "https://api.openai.com/v1")).strip().rstrip("/")
-    llm_model = (payload.model or os.getenv("LLM_MODEL", "gpt-4o-mini")).strip()
-    search_key = (payload.searchKey or os.getenv("TAVILY_API_KEY", "")).strip()
-
-    llm_result: Dict[str, Any] = {"ok": False, "model": llm_model, "message": "No LLM key configured."}
-    if llm_key:
-        try:
-            import httpx
-
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                response = await client.post(
-                    f"{llm_base}/chat/completions",
-                    headers={"Authorization": f"Bearer {llm_key}"},
-                    json={
-                        "model": llm_model,
-                        "messages": [{"role": "user", "content": "Reply with OK"}],
-                        "max_tokens": 5,
-                    },
-                )
-                if response.status_code < 400:
-                    llm_result = {
-                        "ok": True,
-                        "model": llm_model,
-                        "message": f"Connected to {llm_model}.",
-                    }
-                else:
-                    llm_result["message"] = f"LLM returned HTTP {response.status_code}: {response.text[:160]}"
-        except Exception as exc:
-            llm_result["message"] = f"Could not reach the LLM endpoint: {exc}"
-
-    search_result: Dict[str, Any] = {"ok": False, "message": "No search key configured."}
-    if search_key:
-        try:
-            import httpx
-
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                response = await client.post(
-                    "https://api.tavily.com/search",
-                    json={
-                        "api_key": search_key,
-                        "query": "BriefReady connection test",
-                        "search_depth": "basic",
-                        "max_results": 1,
-                    },
-                )
-                if response.status_code < 400:
-                    search_result = {"ok": True, "message": "Search key is valid."}
-                else:
-                    search_result = {
-                        "ok": False,
-                        "message": f"Search provider returned HTTP {response.status_code}.",
-                    }
-        except Exception as exc:
-            search_result = {"ok": False, "message": f"Could not reach the search provider: {exc}"}
-
-    return {"llm": llm_result, "search": search_result}
 
 
 # Export Endpoints

@@ -176,8 +176,8 @@ async def llm_enhance_analysis(
     Returns {"requirements": [...], "vague_terms": [...], "questions": [...]}
     with IDs assigned, or None when LLM is unconfigured / fails (caller falls back).
 
-    Per-request overrides come from the API-key settings UI. They are used for
-    this request only and are never logged or stored server-side.
+    Configuration comes from LLM_API_KEY, LLM_API_BASE, and LLM_MODEL
+    environment variables; optional arguments override them for tests.
     """
     resolved_key = (api_key or LLM_API_KEY).strip()
     resolved_base = (api_base or LLM_API_BASE).strip().rstrip("/")

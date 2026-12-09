@@ -8,7 +8,6 @@ export function Header() {
   const navItems = [
     { href: "/", label: "Home" },
     { href: "/analyze", label: "Analyze" },
-    { href: "/settings", label: "API Keys" },
   ];
 
   return (

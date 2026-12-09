@@ -10,9 +10,10 @@ import { Select } from "@/components/ui/Select";
 import { ProgressView } from "@/components/ui/ProgressView";
 import { StepFlow } from "@/components/ui/StepFlow";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/Alert";
+import { Modal } from "@/components/ui/Modal";
 import { Image, FeatureIllustration } from "@/components/ui/Image";
-import { analyseRequest } from "@/lib/api";
-import { AnalysisResult } from "@/types";
+import { analyseRequest, createConsultation } from "@/lib/api";
+import { AnalysisResult, ConsultationBooking } from "@/types";
 
 const exampleRequests = [
   "We need a complete redesign of our e-commerce platform. It should be fast, scalable, and user-friendly. Must support SSO login and integrate with our existing ERP system. Budget is around $50k-100k. Timeline is 3-6 months.",
@@ -33,6 +34,22 @@ export function AnalyzePage() {
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [currentStep, setCurrentStep] = useState(0);
   const [showExamples, setShowExamples] = useState(false);
+  const [consultOpen, setConsultOpen] = useState(false);
+  const [booked, setBooked] = useState<ConsultationBooking | null>(null);
+  const [booking, setBooking] = useState(false);
+  const [consultError, setConsultError] = useState<string | null>(null);
+  const [consultForm, setConsultForm] = useState({
+    name: "",
+    email: "",
+    preferredDate: "",
+    preferredTime: "10:00",
+    timezone:
+      typeof Intl !== "undefined"
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+        : "UTC",
+    platform: "google-meet" as "google-meet" | "zoom",
+    notes: "",
+  });
   const analyzeInFlight = useRef(false);
 
   const steps = [
@@ -108,6 +125,33 @@ export function AnalyzePage() {
   const handleExampleSelect = (example: string) => {
     setRequestText(example);
     setShowExamples(false);
+  };
+
+  const handleBookConsultation = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (booking) return;
+    setBooking(true);
+    setConsultError(null);
+    try {
+      const confirmation = await createConsultation({
+        name: consultForm.name,
+        email: consultForm.email,
+        preferredDate: consultForm.preferredDate,
+        preferredTime: consultForm.preferredTime,
+        timezone: consultForm.timezone,
+        platform: consultForm.platform,
+        notes: consultForm.notes || undefined,
+      });
+      setBooked(confirmation);
+      setConsultOpen(false);
+    } catch (err) {
+      console.error("Failed to book consultation:", err);
+      setConsultError(
+        err instanceof Error ? err.message : "Failed to book the consultation."
+      );
+    } finally {
+      setBooking(false);
+    }
   };
 
   const charCount = requestText.length;
@@ -396,6 +440,69 @@ export function AnalyzePage() {
 
             {/* Sidebar - Tips & Info */}
             <div className="lg:col-span-1">
+              <Card className="mb-4 border-brand-200 bg-brand-50/60">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-lg">Prefer to talk first?</CardTitle>
+                  <CardDescription className="text-xs">
+                    Start with a Google Meet or Zoom call before you paste anything.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {booked ? (
+                    <>
+                      <Alert variant="success">
+                        <AlertTitle>Call booked</AlertTitle>
+                        <AlertDescription>
+                          {booked.preferredDate} at {booked.preferredTime} ({booked.timezone}) via{" "}
+                          {booked.platform === "zoom" ? "Zoom" : "Google Meet"}.
+                        </AlertDescription>
+                      </Alert>
+                      {booked.meetingUrl && (
+                        <a
+                          href={booked.meetingUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn-primary btn-sm w-full"
+                        >
+                          Join meeting
+                        </a>
+                      )}
+                      {booked.calendarUrl && (
+                        <a
+                          href={booked.calendarUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn-outline btn-sm w-full"
+                        >
+                          Add to calendar
+                        </a>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="w-full"
+                        onClick={() => setBooked(null)}
+                      >
+                        Book another slot
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-xs text-slate-600">
+                        Join and calendar links are generated instantly.
+                      </p>
+                      <Button
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => setConsultOpen(true)}
+                      >
+                        Book a kickoff call
+                      </Button>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+
               <Card className="sticky top-24 space-y-4">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-lg">Tips for better results</CardTitle>
@@ -503,6 +610,82 @@ export function AnalyzePage() {
             </div>
           </div>
         </div>
+
+        <Modal
+          isOpen={consultOpen}
+          onClose={() => setConsultOpen(false)}
+          title="Book a kickoff call"
+          size="md"
+        >
+          <form onSubmit={handleBookConsultation} className="space-y-3">
+            <Input
+              value={consultForm.name}
+              onChange={(e) => setConsultForm((prev) => ({ ...prev, name: e.target.value }))}
+              placeholder="Your name"
+              aria-label="Your name"
+              required
+            />
+            <Input
+              type="email"
+              value={consultForm.email}
+              onChange={(e) => setConsultForm((prev) => ({ ...prev, email: e.target.value }))}
+              placeholder="you@company.com"
+              aria-label="Email"
+              required
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                type="date"
+                value={consultForm.preferredDate}
+                onChange={(e) =>
+                  setConsultForm((prev) => ({ ...prev, preferredDate: e.target.value }))
+                }
+                aria-label="Preferred date"
+                required
+              />
+              <Input
+                type="time"
+                value={consultForm.preferredTime}
+                onChange={(e) =>
+                  setConsultForm((prev) => ({ ...prev, preferredTime: e.target.value }))
+                }
+                aria-label="Preferred time"
+                required
+              />
+            </div>
+            <Input
+              value={consultForm.timezone}
+              onChange={(e) => setConsultForm((prev) => ({ ...prev, timezone: e.target.value }))}
+              placeholder="Timezone"
+              aria-label="Timezone"
+            />
+            <select
+              className="select"
+              value={consultForm.platform}
+              onChange={(e) =>
+                setConsultForm((prev) => ({
+                  ...prev,
+                  platform: e.target.value as "google-meet" | "zoom",
+                }))
+              }
+              aria-label="Meeting platform"
+            >
+              <option value="google-meet">Google Meet</option>
+              <option value="zoom">Zoom</option>
+            </select>
+            <TextArea
+              value={consultForm.notes}
+              onChange={(e) => setConsultForm((prev) => ({ ...prev, notes: e.target.value }))}
+              placeholder="Anything you want to cover? (optional)"
+              aria-label="Notes"
+              rows={2}
+            />
+            {consultError && <p className="text-xs font-medium text-error">{consultError}</p>}
+            <Button type="submit" className="w-full" disabled={booking}>
+              {booking ? "Booking…" : "Confirm booking"}
+            </Button>
+          </form>
+        </Modal>
       </main>
     </div>
   );

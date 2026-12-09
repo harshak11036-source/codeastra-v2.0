@@ -5,7 +5,6 @@ import { HomePage } from "@/pages/HomePage";
 import { AnalyzePage } from "@/pages/AnalyzePage";
 import { BriefPage } from "@/pages/BriefPage";
 import { ClientQuestionnairePage } from "@/pages/ClientQuestionnairePage";
-import { SettingsPage } from "@/pages/SettingsPage";
 import { Layout } from "@/components/Layout/Layout";
 import "@/styles/globals.css";
 
@@ -18,7 +17,6 @@ function App() {
           <Route path="/analyze" element={<AnalyzePage />} />
           <Route path="/brief/:projectId" element={<BriefPage />} />
           <Route path="/client/:projectId" element={<ClientQuestionnairePage />} />
-          <Route path="/settings" element={<SettingsPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

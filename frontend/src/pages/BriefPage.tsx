@@ -989,12 +989,9 @@ export function BriefPage() {
                     </p>
                   )}
                   <p className="mt-3 text-xs text-slate-500">
-                    Add a Tavily search key in{" "}
-                    <Link to="/settings" className="font-medium text-brand-600 hover:underline">
-                      API Keys
-                    </Link>{" "}
-                    to fetch live references; otherwise BriefReady uses a curated,
-                    domain-aware set.
+                    BriefReady uses a curated, domain-aware gallery by default. If the
+                    server has a <code>TAVILY_API_KEY</code> configured, Refresh also
+                    pulls live references.
                   </p>
                 </CardContent>
               </Card>

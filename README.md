@@ -33,7 +33,7 @@ BriefReady helps freelancers, indie devs, and small agencies save 30-60 minutes 
 CodeAstra/
 ├── frontend/              # React + TypeScript frontend
 │   ├── src/
-│   │   ├── pages/         # Home, Analyze, Brief, Questionnaire, Settings
+│   │   ├── pages/         # Home, Analyze, Brief, Questionnaire
 │   │   ├── components/    # UI components
 │   │   ├── lib/           # API client, utilities
 │   │   └── types/         # TypeScript interfaces
@@ -146,10 +146,10 @@ The frontend proxy is configured to forward `/api` requests to the backend.
 - PDF, DOCX, XLSX, Markdown, and CSV export options
 - Professional formatting with all details, including the edited document
 
-### 9. API Key Settings
-- Plug in your own LLM and Tavily search keys
-- Keys are stored in the browser only and sent per request as headers
-- "Test connection" checks both services without storing secrets server-side
+### 9. Server-Side API Keys
+- Optional `LLM_API_KEY`, `LLM_API_BASE`, `LLM_MODEL`, and `TAVILY_API_KEY` environment variables
+- Keys stay on the backend; the browser never receives or stores them
+- Without keys, BriefReady uses rule-based analysis and a curated reference gallery
 
 ## API Endpoints
 
@@ -172,7 +172,6 @@ The frontend proxy is configured to forward `/api` requests to the backend.
 | GET | `/api/projects/{id}/export/{format}` | Export brief (`pdf`, `docx`, `xlsx`, `md`, `csv`) |
 | POST | `/api/consultations` | Book a Meet/Zoom consultation |
 | GET | `/api/consultations/{id}` | Read a consultation booking |
-| POST | `/api/settings/test` | Validate per-request LLM/search keys |
 
 ## Roadmap
 

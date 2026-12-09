@@ -198,21 +198,6 @@ class ChecklistReorder(BaseModel):
     ids: List[str] = Field(default_factory=list)
 
 
-class ReferenceRefreshRequest(BaseModel):
-    """Optional search key override when refreshing the reference gallery."""
-
-    searchKey: Optional[str] = None
-
-
-class SettingsTestRequest(BaseModel):
-    """Optional overrides used by the API-key settings dialog."""
-
-    apiKey: Optional[str] = None
-    apiBase: Optional[str] = None
-    model: Optional[str] = None
-    searchKey: Optional[str] = None
-
-
 class BudgetAlignment(BaseModel):
     recommendedTier: str
     suggestions: List[str]

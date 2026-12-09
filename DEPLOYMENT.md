@@ -186,7 +186,6 @@ The frontend nginx container proxies `/api/` to `http://backend:8000/api/`
 - [ ] Click-to-Explain opens definitions in the brief and questionnaire
 - [ ] Checklist add/edit/reorder/delete and document save/reset work
 - [ ] Reference gallery refreshes (live with Tavily, curated without)
-- [ ] Consultation booking returns a join link and calendar link
+- [ ] Consultation booking works before analysis and from the brief
 - [ ] Export works: `.md`, `.csv`, `.docx`, `.xlsx`, `.pdf`
-- [ ] `/settings` saves keys locally and `/api/settings/test` responds
 - [ ] Deep link (e.g. `/brief/<id>`) loads directly in the browser
