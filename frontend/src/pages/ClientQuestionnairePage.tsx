@@ -435,7 +435,8 @@ export function ClientQuestionnairePage() {
                       try {
                         await bulkSubmitAnswers(projectId, answers);
                         setSubmitted(true);
-                        setTimeout(() => setSubmitted(false), 3000);
+                        // Advance to step 3: the updated brief/proposal
+                        navigate(`/brief/${projectId}`);
                       } catch (err) {
                         console.error("Bulk submit failed:", err);
                         alert("Failed to submit answers. Please try again.");
