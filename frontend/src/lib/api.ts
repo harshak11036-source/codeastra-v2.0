@@ -1,8 +1,66 @@
-import { type AnalysisResult, type ProjectBrief, type ProjectSummary, type VagueTerm, type Requirement, type ServiceTier } from "@/types";
+import {
+  type AnalysisResult,
+  type ChecklistItem,
+  type ConsultationBooking,
+  type ConsultationRequest,
+  type ExportFormat,
+  type ProjectBrief,
+  type ProjectSummary,
+  type ReferenceSite,
+  type Requirement,
+  type ServiceTier,
+  type VagueTerm,
+} from "@/types";
 
 // Use VITE_API_BASE_URL when set (Vercel/Supabase/separate-host deployments),
 // otherwise fall back to same-origin "/api" (Vite proxy in dev, nginx in Docker).
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") || "/api";
+
+// ---------------------------------------------------------------------------
+// Optional API keys (stored only in this browser, sent per request)
+// ---------------------------------------------------------------------------
+
+export interface ApiKeySettings {
+  apiKey?: string;
+  apiBase?: string;
+  model?: string;
+  searchKey?: string;
+}
+
+const API_KEYS_STORAGE = "briefready:apiKeys";
+
+export function getApiKeySettings(): ApiKeySettings {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(API_KEYS_STORAGE);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as ApiKeySettings;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveApiKeySettings(settings: ApiKeySettings): void {
+  if (typeof window === "undefined") return;
+  const cleaned: ApiKeySettings = {};
+  if (settings.apiKey?.trim()) cleaned.apiKey = settings.apiKey.trim();
+  if (settings.apiBase?.trim()) cleaned.apiBase = settings.apiBase.trim();
+  if (settings.model?.trim()) cleaned.model = settings.model.trim();
+  if (settings.searchKey?.trim()) cleaned.searchKey = settings.searchKey.trim();
+  window.localStorage.setItem(API_KEYS_STORAGE, JSON.stringify(cleaned));
+}
+
+function apiHeaders(extra?: Record<string, string>): Headers {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  const keys = getApiKeySettings();
+  if (keys.apiKey) headers.set("x-llm-api-key", keys.apiKey);
+  if (keys.apiBase) headers.set("x-llm-api-base", keys.apiBase);
+  if (keys.model) headers.set("x-llm-model", keys.model);
+  if (keys.searchKey) headers.set("x-search-api-key", keys.searchKey);
+  Object.entries(extra || {}).forEach(([key, value]) => headers.set(key, value));
+  return headers;
+}
 
 /**
  * FastAPI returns `detail` as a string for HTTPException, but as an array of
@@ -45,9 +103,7 @@ export async function analyseRequest(
 ): Promise<AnalysisResult> {
   const response = await fetch(`${API_BASE}/analyse`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: apiHeaders(),
     body: JSON.stringify({
       request_text: data.request_text,
       project_name: data.project_name,
@@ -63,7 +119,7 @@ export async function analyseRequest(
   }
 
   const result = await response.json();
-  
+
   // Map backend response to frontend types
   return {
     id: result.id,
@@ -75,6 +131,9 @@ export async function analyseRequest(
     questions: result.questions || [],
     estimatedPrice: result.estimatedPrice,
     estimatedTimeline: result.estimatedTimeline,
+    references: result.references?.map(mapReference) || [],
+    glossary: result.glossary || [],
+    complexity: result.complexity,
   };
 }
 
@@ -106,6 +165,15 @@ export async function getProject(projectId: string): Promise<ProjectBrief> {
     isClientView: result.isClientView || false,
     clientAnswers: result.clientAnswers || {},
     selectedTier: result.selectedTier || undefined,
+    clientBudget: result.clientBudget ?? undefined,
+    currency: result.currency || undefined,
+    clientCpk: result.clientCpk || undefined,
+    references: result.references?.map(mapReference) || [],
+    glossary: result.glossary || [],
+    complexity: result.complexity,
+    briefDocument: result.briefDocument || undefined,
+    documentEdited: Boolean(result.documentEdited),
+    consultation: result.consultation || undefined,
   };
 }
 
@@ -134,9 +202,7 @@ export async function submitClientAnswer(
 ): Promise<void> {
   const response = await fetch(`${API_BASE}/projects/${projectId}/answers`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: apiHeaders(),
     body: JSON.stringify({ questionId, answer }),
   });
 
@@ -151,7 +217,7 @@ export async function submitClientAnswer(
  */
 export async function exportBrief(
   projectId: string,
-  format: "docx" | "pdf" | "md" | "csv",
+  format: ExportFormat,
 ): Promise<Blob> {
   const response = await fetch(`${API_BASE}/projects/${projectId}/export/${format}`);
 
@@ -172,7 +238,7 @@ export async function selectServiceTier(
 ): Promise<{ selectedTier: string }> {
   const response = await fetch(`${API_BASE}/projects/${projectId}/service-tier`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: apiHeaders(),
     body: JSON.stringify({ tier }),
   });
 
@@ -201,7 +267,7 @@ export async function bulkSubmitAnswers(
 
   const response = await fetch(`${API_BASE}/projects/${projectId}/answers/bulk`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: apiHeaders(),
     body: JSON.stringify({ answers: payload }),
   });
 
@@ -238,7 +304,7 @@ export async function updateAnalysis(
 ): Promise<{ version: number }> {
   const response = await fetch(`${API_BASE}/projects/${projectId}/analysis`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: apiHeaders(),
     body: JSON.stringify(payload),
   });
 
@@ -247,6 +313,169 @@ export async function updateAnalysis(
     throw new Error(toErrorMessage(error, "Failed to save brief edits"));
   }
 
+  return response.json();
+}
+
+// ---------------------------------------------------------------------------
+// Checklist CRUD
+// ---------------------------------------------------------------------------
+
+export async function addChecklistItem(
+  projectId: string,
+  item: { description: string; status?: ChecklistItem["status"]; requirementId?: string },
+): Promise<ChecklistItem> {
+  const response = await fetch(`${API_BASE}/projects/${projectId}/checklist`, {
+    method: "POST",
+    headers: apiHeaders(),
+    body: JSON.stringify(item),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: "Unknown error" }));
+    throw new Error(toErrorMessage(error, "Failed to add checklist item"));
+  }
+  const result = await response.json();
+  return result.item;
+}
+
+export async function updateChecklistItem(
+  projectId: string,
+  itemId: string,
+  updates: { description?: string; status?: ChecklistItem["status"] },
+): Promise<ChecklistItem> {
+  const response = await fetch(`${API_BASE}/projects/${projectId}/checklist/${itemId}`, {
+    method: "PATCH",
+    headers: apiHeaders(),
+    body: JSON.stringify(updates),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: "Unknown error" }));
+    throw new Error(toErrorMessage(error, "Failed to update checklist item"));
+  }
+  const result = await response.json();
+  return result.item;
+}
+
+export async function deleteChecklistItem(
+  projectId: string,
+  itemId: string,
+): Promise<void> {
+  const response = await fetch(`${API_BASE}/projects/${projectId}/checklist/${itemId}`, {
+    method: "DELETE",
+    headers: apiHeaders(),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: "Unknown error" }));
+    throw new Error(toErrorMessage(error, "Failed to delete checklist item"));
+  }
+}
+
+export async function reorderChecklist(
+  projectId: string,
+  ids: string[],
+): Promise<ChecklistItem[]> {
+  const response = await fetch(`${API_BASE}/projects/${projectId}/checklist/reorder`, {
+    method: "POST",
+    headers: apiHeaders(),
+    body: JSON.stringify({ ids }),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: "Unknown error" }));
+    throw new Error(toErrorMessage(error, "Failed to reorder checklist"));
+  }
+  const result = await response.json();
+  return result.checklist || [];
+}
+
+// ---------------------------------------------------------------------------
+// Editable document
+// ---------------------------------------------------------------------------
+
+export async function updateDocument(
+  projectId: string,
+  html: string,
+): Promise<{ html: string; version: number; documentEdited: boolean }> {
+  const response = await fetch(`${API_BASE}/projects/${projectId}/document`, {
+    method: "PUT",
+    headers: apiHeaders(),
+    body: JSON.stringify({ html }),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: "Unknown error" }));
+    throw new Error(toErrorMessage(error, "Failed to save document"));
+  }
+  return response.json();
+}
+
+export async function resetDocument(
+  projectId: string,
+): Promise<{ html: string; version: number; documentEdited: boolean }> {
+  const response = await fetch(`${API_BASE}/projects/${projectId}/document/reset`, {
+    method: "POST",
+    headers: apiHeaders(),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: "Unknown error" }));
+    throw new Error(toErrorMessage(error, "Failed to regenerate document"));
+  }
+  return response.json();
+}
+
+// ---------------------------------------------------------------------------
+// References & consultations & settings
+// ---------------------------------------------------------------------------
+
+export async function refreshReferences(
+  projectId: string,
+  searchKey?: string,
+): Promise<{ references: ReferenceSite[]; source: string }> {
+  const response = await fetch(`${API_BASE}/projects/${projectId}/references/refresh`, {
+    method: "POST",
+    headers: apiHeaders(),
+    body: JSON.stringify({ searchKey: searchKey || undefined }),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: "Unknown error" }));
+    throw new Error(toErrorMessage(error, "Failed to refresh references"));
+  }
+  const result = await response.json();
+  return {
+    references: (result.references || []).map(mapReference),
+    source: result.source || "curated",
+  };
+}
+
+export async function createConsultation(
+  payload: ConsultationRequest,
+): Promise<ConsultationBooking> {
+  const response = await fetch(`${API_BASE}/consultations`, {
+    method: "POST",
+    headers: apiHeaders(),
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: "Unknown error" }));
+    throw new Error(toErrorMessage(error, "Failed to book consultation"));
+  }
+  return response.json();
+}
+
+export interface SettingsTestResult {
+  llm: { ok: boolean; model?: string; message: string };
+  search: { ok: boolean; message: string };
+}
+
+export async function testConnection(
+  payload?: { apiKey?: string; apiBase?: string; model?: string; searchKey?: string },
+): Promise<SettingsTestResult> {
+  const response = await fetch(`${API_BASE}/settings/test`, {
+    method: "POST",
+    headers: apiHeaders(),
+    body: JSON.stringify(payload || {}),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: "Unknown error" }));
+    throw new Error(toErrorMessage(error, "Failed to test connection"));
+  }
   return response.json();
 }
 
@@ -273,6 +502,7 @@ function mapVagueTerm(backend: any): VagueTerm {
     interpretations: backend.interpretations,
     suggestedQuestions: backend.suggestedQuestions,
     importance: backend.importance,
+    definition: backend.definition || undefined,
   };
 }
 
@@ -285,5 +515,17 @@ function mapServiceTier(backend: any): ServiceTier {
     estimatedPrice: backend.estimatedPrice,
     estimatedTimeline: backend.estimatedTimeline,
     isRecommended: backend.isRecommended,
+    estimatedHours: backend.estimatedHours ?? undefined,
+    tierNumber: backend.tierNumber ?? undefined,
+  };
+}
+
+function mapReference(backend: any): ReferenceSite {
+  return {
+    id: backend.id,
+    title: backend.title,
+    url: backend.url,
+    description: backend.description || "",
+    source: backend.source || "curated",
   };
 }

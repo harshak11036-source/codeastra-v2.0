@@ -14,8 +14,29 @@ CREATE TABLE IF NOT EXISTS projects (
     client_cpk TEXT,
     selected_tier TEXT,
     version INTEGER NOT NULL DEFAULT 1,
+    document_html TEXT,
+    document_edited BOOLEAN NOT NULL DEFAULT FALSE,
+    reference_sites JSONB NOT NULL DEFAULT '[]'::jsonb,
+    consultation JSONB,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Consultation bookings (pre-workflow Meet/Zoom calls)
+CREATE TABLE IF NOT EXISTS consultations (
+    id TEXT PRIMARY KEY,
+    project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    preferred_date TEXT NOT NULL,
+    preferred_time TEXT NOT NULL,
+    timezone TEXT NOT NULL DEFAULT 'UTC',
+    platform TEXT NOT NULL DEFAULT 'google-meet' CHECK (platform IN ('google-meet', 'zoom')),
+    notes TEXT,
+    meeting_url TEXT,
+    calendar_url TEXT,
+    status TEXT NOT NULL DEFAULT 'confirmed',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Requirements table
@@ -117,6 +138,7 @@ ALTER TABLE checklist_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE client_questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE client_answers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE service_tiers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE consultations ENABLE ROW LEVEL SECURITY;
 
 -- Function to update updated_at timestamp
 CREATE OR REPLACE FUNCTION update_updated_at_column()

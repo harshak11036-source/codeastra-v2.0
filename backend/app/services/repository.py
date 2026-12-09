@@ -18,9 +18,15 @@ from app.models.project import (
     ClientQuestion,
     Requirement,
     VagueTerm,
+    consultations_db,
     projects_db,
 )
-from app.services.persistence import load_projects, save_projects
+from app.services.persistence import (
+    load_consultations,
+    load_projects,
+    save_consultations,
+    save_projects,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +64,9 @@ def init_storage(db: Dict[str, Any]) -> int:
     """Initialise local storage. Supabase-backed data loads lazily per request."""
     if _get_supabase_service() is not None:
         return 0
-    return load_projects(db)
+    loaded = load_projects(db)
+    load_consultations(consultations_db)
+    return loaded
 
 
 def _normalize(project: Dict[str, Any]) -> Dict[str, Any]:
@@ -176,3 +184,39 @@ async def list_project_summaries(
         reverse=True,
     )
     return summaries[offset: offset + limit]
+
+
+# ---------------------------------------------------------------------------
+# Consultations (pre-workflow Meet/Zoom booking)
+# ---------------------------------------------------------------------------
+
+async def save_consultation(booking: Dict[str, Any]) -> Dict[str, Any]:
+    """Persist a consultation booking (Supabase when available, else file)."""
+    booking_id = str(booking.get("id") or "")
+    if not booking_id:
+        raise ValueError("Consultation booking requires an id")
+
+    consultations_db[booking_id] = booking
+    service = _get_supabase_service()
+    if service is not None:
+        try:
+            await service.create_consultation(booking)
+            return booking
+        except Exception as exc:  # table may not be migrated yet
+            logger.warning("Supabase consultation save failed (%s); using file store", exc)
+
+    save_consultations(consultations_db)
+    return booking
+
+
+async def get_consultation(booking_id: str) -> Optional[Dict[str, Any]]:
+    service = _get_supabase_service()
+    if service is not None:
+        try:
+            data = await service.get_consultation(booking_id)
+            if data is not None:
+                consultations_db[booking_id] = data
+                return data
+        except Exception as exc:
+            logger.warning("Supabase consultation read failed (%s); using file store", exc)
+    return consultations_db.get(booking_id)

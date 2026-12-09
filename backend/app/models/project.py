@@ -78,6 +78,34 @@ class VagueTerm(BaseModel):
     interpretations: List[str]
     suggestedQuestions: List[str]
     importance: Importance
+    definition: Optional[str] = None
+
+
+class GlossaryTerm(BaseModel):
+    """A plain-language Click-to-Explain definition."""
+
+    term: str
+    definition: str
+    category: str = "term"
+
+
+class ReferenceSite(BaseModel):
+    """A reference website shown in the visual/functional reference gallery."""
+
+    id: str = Field(default_factory=lambda: f"ref_{uuid.uuid4().hex[:8]}")
+    title: str
+    url: str
+    description: str = ""
+    source: str = "curated"
+
+
+class ComplexityEstimate(BaseModel):
+    """Scope-based estimate used to scale tier prices and timelines."""
+
+    score: float
+    level: str
+    estimatedHours: int
+    drivers: List[str] = Field(default_factory=list)
 
 
 class ChecklistItem(BaseModel):
@@ -116,6 +144,73 @@ class ServiceTier(BaseModel):
     estimatedPrice: BudgetRange
     estimatedTimeline: TimelineRange
     isRecommended: bool = False
+    estimatedHours: Optional[int] = None
+    tierNumber: Optional[int] = None
+
+
+class ConsultationRequestModel(BaseModel):
+    """A request to book a pre-workflow Meet/Zoom consultation."""
+
+    name: str = Field(..., min_length=1, max_length=120)
+    email: str = Field(..., min_length=3, max_length=200)
+    preferredDate: str = Field(..., min_length=4, max_length=32)
+    preferredTime: str = Field(..., min_length=1, max_length=32)
+    timezone: str = Field("UTC", max_length=80)
+    platform: Literal["google-meet", "zoom"] = "google-meet"
+    notes: Optional[str] = Field(None, max_length=2000)
+    projectId: Optional[str] = None
+
+
+class ConsultationBooking(ConsultationRequestModel):
+    """A stored consultation booking with join/calendar links."""
+
+    id: str
+    status: str = "confirmed"
+    meetingUrl: Optional[str] = None
+    calendarUrl: Optional[str] = None
+    createdAt: str
+
+
+class DocumentUpdate(BaseModel):
+    """Sanitized rich-text HTML for the editable project document."""
+
+    html: str = Field(default="", max_length=200000)
+
+
+class ChecklistCreate(BaseModel):
+    """A new checklist item added in the final brief."""
+
+    description: str = Field(..., min_length=1, max_length=2000)
+    status: Literal["confirmed", "pending", "missing"] = "pending"
+    requirementId: Optional[str] = None
+
+
+class ChecklistUpdate(BaseModel):
+    """Inline edits to a checklist item (description and/or status)."""
+
+    description: Optional[str] = Field(None, min_length=1, max_length=2000)
+    status: Optional[Literal["confirmed", "pending", "missing"]] = None
+
+
+class ChecklistReorder(BaseModel):
+    """New top-to-bottom order for checklist item ids."""
+
+    ids: List[str] = Field(default_factory=list)
+
+
+class ReferenceRefreshRequest(BaseModel):
+    """Optional search key override when refreshing the reference gallery."""
+
+    searchKey: Optional[str] = None
+
+
+class SettingsTestRequest(BaseModel):
+    """Optional overrides used by the API-key settings dialog."""
+
+    apiKey: Optional[str] = None
+    apiBase: Optional[str] = None
+    model: Optional[str] = None
+    searchKey: Optional[str] = None
 
 
 class BudgetAlignment(BaseModel):
@@ -142,6 +237,12 @@ class ProjectBrief(BaseModel):
     clientBudget: Optional[float] = None
     currency: Optional[str] = None
     clientCpk: Optional[str] = None
+    references: List[ReferenceSite] = Field(default_factory=list)
+    glossary: List[GlossaryTerm] = Field(default_factory=list)
+    complexity: Optional[ComplexityEstimate] = None
+    briefDocument: Optional[str] = None
+    documentEdited: bool = False
+    consultation: Optional[ConsultationBooking] = None
 
 
 class AnalysisResult(BaseModel):
@@ -155,6 +256,9 @@ class AnalysisResult(BaseModel):
     questions: List[ClientQuestion]
     estimatedPrice: Optional[BudgetRange] = None
     estimatedTimeline: Optional[TimelineRange] = None
+    references: List[ReferenceSite] = Field(default_factory=list)
+    glossary: List[GlossaryTerm] = Field(default_factory=list)
+    complexity: Optional[ComplexityEstimate] = None
 
 
 class ProjectSummary(BaseModel):
@@ -216,6 +320,7 @@ class AnalysisUpdate(BaseModel):
 projects_db: dict = {}
 briefs_db: dict = {}
 answers_db: dict = {}
+consultations_db: dict = {}
 
 
 class Project(BaseModel):

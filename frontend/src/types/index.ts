@@ -22,6 +22,13 @@ export interface VagueTerm {
   interpretations: string[];
   suggestedQuestions: string[];
   importance: "low" | "medium" | "high";
+  definition?: string;
+}
+
+export interface GlossaryTerm {
+  term: string;
+  definition: string;
+  category?: string;
 }
 
 export interface ChecklistItem {
@@ -56,6 +63,50 @@ export interface ServiceTier {
     max: string;
   };
   isRecommended: boolean;
+  estimatedHours?: number;
+  tierNumber?: number;
+}
+
+export interface ReferenceSite {
+  id: string;
+  title: string;
+  url: string;
+  description?: string;
+  source?: string;
+}
+
+export interface ComplexityEstimate {
+  score: number;
+  level: string;
+  estimatedHours: number;
+  drivers: string[];
+}
+
+export interface ConsultationBooking {
+  id: string;
+  name: string;
+  email: string;
+  preferredDate: string;
+  preferredTime: string;
+  timezone: string;
+  platform: "google-meet" | "zoom";
+  notes?: string;
+  projectId?: string;
+  status: string;
+  meetingUrl?: string;
+  calendarUrl?: string;
+  createdAt: string;
+}
+
+export interface ConsultationRequest {
+  name: string;
+  email: string;
+  preferredDate: string;
+  preferredTime: string;
+  timezone: string;
+  platform: "google-meet" | "zoom";
+  notes?: string;
+  projectId?: string;
 }
 
 export interface ProjectBrief {
@@ -89,6 +140,12 @@ export interface ProjectBrief {
   clientBudget?: number;
   currency?: string;
   clientCpk?: string;
+  references?: ReferenceSite[];
+  glossary?: GlossaryTerm[];
+  complexity?: ComplexityEstimate;
+  briefDocument?: string;
+  documentEdited?: boolean;
+  consultation?: ConsultationBooking;
 }
 
 export interface ProjectSummary {
@@ -104,4 +161,10 @@ export interface ProjectSummary {
   answeredCount?: number;
 }
 
-export interface AnalysisResult extends Omit<ProjectBrief, "createdAt" | "updatedAt" | "version" | "serviceTiers"> {}
+export interface AnalysisResult
+  extends Omit<
+    ProjectBrief,
+    "createdAt" | "updatedAt" | "version" | "serviceTiers"
+  > {}
+
+export type ExportFormat = "docx" | "pdf" | "md" | "csv" | "xlsx";

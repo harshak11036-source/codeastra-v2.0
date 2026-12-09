@@ -10,7 +10,8 @@ import { TextArea } from "@/components/ui/TextArea";
 import { Label } from "@/components/ui/Label";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/Alert";
 import { getProject, submitClientAnswer, bulkSubmitAnswers } from "@/lib/api";
-import { ClientQuestion } from "@/types";
+import { ClientQuestion, GlossaryTerm, VagueTerm } from "@/types";
+import { ExplainText } from "@/components/ui/ExplainText";
 import { cn } from "@/lib/utils";
 
 export function ClientQuestionnairePage() {
@@ -24,6 +25,8 @@ export function ClientQuestionnairePage() {
   const [currentQuestion, setCurrentQuestion] = useState(0);
 
   const [questions, setQuestions] = useState<ClientQuestion[]>([]);
+  const [glossary, setGlossary] = useState<GlossaryTerm[]>([]);
+  const [vagueTerms, setVagueTerms] = useState<VagueTerm[]>([]);
   const [projectName, setProjectName] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +39,8 @@ export function ClientQuestionnairePage() {
       .then((data) => {
         setQuestions(data.questions);
         setProjectName(data.projectName);
+        setGlossary(data.glossary || []);
+        setVagueTerms(data.vagueTerms || []);
         // Pre-fill answers from clientAnswers if available
         if (data.clientAnswers) {
           setAnswers((prev) => ({ ...data.clientAnswers, ...prev }));
@@ -221,12 +226,22 @@ export function ClientQuestionnairePage() {
                             Q{index + 1}
                           </span>
                           <div className="flex-1 min-w-0">
-                            <Label className="question-label block mb-2">
-                              {question.question}
-                            </Label>
+                            <div className="question-label block mb-2">
+                              <ExplainText
+                                text={question.question}
+                                glossary={glossary}
+                                vagueTerms={vagueTerms}
+                                emphasizeVague
+                                className="font-medium text-slate-900"
+                              />
+                            </div>
                             {question.explanation && (
                               <p className="question-hint text-sm text-slate-500 mb-4">
-                                {question.explanation}
+                                <ExplainText
+                                  text={question.explanation}
+                                  glossary={glossary}
+                                  vagueTerms={vagueTerms}
+                                />
                               </p>
                             )}
 
@@ -552,6 +567,19 @@ export function ClientQuestionnairePage() {
                 {/* Help & Tips */}
                 <Card className="bg-slate-50 border-slate-200">
                   <CardContent className="space-y-4">
+                    <div className="flex items-center gap-3 p-3 bg-white border border-slate-200 rounded-lg">
+                      <div className="w-8 h-8 rounded-lg bg-brand-100 flex items-center justify-center flex-shrink-0">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-brand-600">
+                          <circle cx="12" cy="12" r="10" />
+                          <path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3M12 17h.01" />
+                        </svg>
+                      </div>
+                      <div>
+                        <p className="font-medium text-sm text-slate-900">Click-to-explain</p>
+                        <p className="text-xs text-slate-500">Underlined terms open a plain-language definition — no jargon left behind</p>
+                      </div>
+                    </div>
+
                     <div className="flex items-center gap-3 p-3 bg-white border border-slate-200 rounded-lg">
                       <div className="w-8 h-8 rounded-lg bg-brand-100 flex items-center justify-center flex-shrink-0">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-brand-600">

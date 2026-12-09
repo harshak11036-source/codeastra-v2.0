@@ -166,16 +166,27 @@ async def llm_enhance_analysis(
     request_text: str,
     project_name: Optional[str] = None,
     budget: Optional[float] = None,
+    api_key: Optional[str] = None,
+    api_base: Optional[str] = None,
+    model: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """
     Ask the LLM for structured requirements, vague terms and client questions.
 
     Returns {"requirements": [...], "vague_terms": [...], "questions": [...]}
     with IDs assigned, or None when LLM is unconfigured / fails (caller falls back).
+
+    Per-request overrides come from the API-key settings UI. They are used for
+    this request only and are never logged or stored server-side.
     """
-    if not is_configured():
+    resolved_key = (api_key or LLM_API_KEY).strip()
+    resolved_base = (api_base or LLM_API_BASE).strip().rstrip("/")
+    resolved_model = (model or LLM_MODEL).strip()
+
+    if not resolved_key:
         logger.info("LLM not configured (missing LLM_API_KEY); using rule-based analysis")
         return None
+
 
     user_prompt = json.dumps({
         "project_name": project_name,
@@ -191,10 +202,10 @@ async def llm_enhance_analysis(
         try:
             async with httpx.AsyncClient(timeout=LLM_TIMEOUT) as client:
                 resp = await client.post(
-                    f"{LLM_API_BASE}/chat/completions",
-                    headers={"Authorization": f"Bearer {LLM_API_KEY}"},
+                    f"{resolved_base}/chat/completions",
+                    headers={"Authorization": f"Bearer {resolved_key}"},
                     json={
-                        "model": LLM_MODEL,
+                        "model": resolved_model,
                         "messages": [
                             {"role": "system", "content": SYSTEM_PROMPT},
                             {"role": "user", "content": user_prompt},
@@ -290,6 +301,7 @@ async def llm_enhance_analysis(
         importance = str(item.get("importance", "medium")).lower()
         if importance not in IMPORTANCES:
             importance = "medium"
+        from app.services.glossary import definition_for
         vague_terms.append({
             "term": term,
             "location": _find_location(request_text, term),
@@ -298,6 +310,7 @@ async def llm_enhance_analysis(
             "interpretations": interps,
             "suggestedQuestions": [str(q).strip() for q in (item.get("suggestedQuestions") or []) if str(q).strip()][:2],
             "importance": importance,
+            "definition": definition_for(term) or str(item.get("definition", "")).strip() or str(item.get("whyUnclear", "")).strip() or None,
         })
 
     questions = _coerce_questions(data.get("questions") or [], request_text, vague_terms)

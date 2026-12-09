@@ -140,8 +140,28 @@ class SupabaseProjectService:
                 "version": _v(project_data, "version", 1),
                 "created_at": _v(project_data, "createdAt", now),
                 "updated_at": _v(project_data, "updatedAt", now),
+                "document_html": _v(project_data, "briefDocument"),
+                "document_edited": bool(_v(project_data, "documentEdited", False)),
+                "reference_sites": _v(project_data, "references", []) or [],
+                "consultation": _v(project_data, "consultation"),
             }
-            self.client.table("projects").insert(project_record).execute()
+            try:
+                self.client.table("projects").insert(project_record).execute()
+            except APIError as insert_error:
+                # Older databases may not have the optional feature columns
+                # yet. Retry without them so the app keeps working while the
+                # migration is applied.
+                message = str(getattr(insert_error, "message", insert_error)).lower()
+                if "column" not in message and "schema" not in message:
+                    raise
+                for key in (
+                    "document_html",
+                    "document_edited",
+                    "reference_sites",
+                    "consultation",
+                ):
+                    project_record.pop(key, None)
+                self.client.table("projects").insert(project_record).execute()
 
             # ---- requirements ----
             req_records = []
@@ -294,6 +314,10 @@ class SupabaseProjectService:
                 "version": project.get("version", 1),
                 "createdAt": project.get("created_at"),
                 "updatedAt": project.get("updated_at"),
+                "briefDocument": project.get("document_html"),
+                "documentEdited": bool(project.get("document_edited")),
+                "references": project.get("reference_sites") or [],
+                "consultation": project.get("consultation"),
                 "requirements": [
                     {
                         "id": r["id"],
@@ -427,6 +451,14 @@ class SupabaseProjectService:
                 project_updates["version"] = updates["version"]
             if "selectedTier" in updates:
                 project_updates["selected_tier"] = updates["selectedTier"]
+            if "documentHtml" in updates:
+                project_updates["document_html"] = updates["documentHtml"]
+            if "documentEdited" in updates:
+                project_updates["document_edited"] = bool(updates["documentEdited"])
+            if "references" in updates:
+                project_updates["reference_sites"] = updates["references"] or []
+            if "consultation" in updates:
+                project_updates["consultation"] = updates["consultation"]
 
             self.client.table("projects").update(project_updates).eq("id", project_id).execute()
 
@@ -545,4 +577,60 @@ class SupabaseProjectService:
             return {"status": "success", "selectedTier": tier}
         except APIError as e:
             logger.error("Supabase error selecting tier: %s", e)
+            raise RuntimeError(f"Database error: {e.message}")
+
+    # ==================== CONSULTATIONS ====================
+
+    async def create_consultation(self, booking: Dict[str, Any]) -> Dict[str, Any]:
+        """Insert a Meet/Zoom consultation booking."""
+        record = {
+            "id": _v(booking, "id"),
+            "project_id": _v(booking, "projectId"),
+            "name": _v(booking, "name", ""),
+            "email": _v(booking, "email", ""),
+            "preferred_date": _v(booking, "preferredDate", ""),
+            "preferred_time": _v(booking, "preferredTime", ""),
+            "timezone": _v(booking, "timezone", "UTC"),
+            "platform": _v(booking, "platform", "google-meet"),
+            "notes": _v(booking, "notes"),
+            "meeting_url": _v(booking, "meetingUrl"),
+            "calendar_url": _v(booking, "calendarUrl"),
+            "status": _v(booking, "status", "confirmed"),
+            "created_at": _v(booking, "createdAt", datetime.utcnow().isoformat()),
+        }
+        try:
+            self.client.table("consultations").upsert(record, on_conflict="id").execute()
+            return booking
+        except APIError as e:
+            logger.error("Supabase error creating consultation: %s", e)
+            raise RuntimeError(f"Database error: {e.message}")
+
+    async def get_consultation(self, booking_id: str) -> Optional[Dict[str, Any]]:
+        try:
+            result = (
+                self.client.table("consultations")
+                .select("*")
+                .eq("id", booking_id)
+                .execute()
+            )
+            if not result.data:
+                return None
+            row = result.data[0]
+            return {
+                "id": row["id"],
+                "projectId": row.get("project_id"),
+                "name": row.get("name", ""),
+                "email": row.get("email", ""),
+                "preferredDate": row.get("preferred_date", ""),
+                "preferredTime": row.get("preferred_time", ""),
+                "timezone": row.get("timezone", "UTC"),
+                "platform": row.get("platform", "google-meet"),
+                "notes": row.get("notes"),
+                "meetingUrl": row.get("meeting_url"),
+                "calendarUrl": row.get("calendar_url"),
+                "status": row.get("status", "confirmed"),
+                "createdAt": row.get("created_at"),
+            }
+        except APIError as e:
+            logger.error("Supabase error fetching consultation: %s", e)
             raise RuntimeError(f"Database error: {e.message}")
