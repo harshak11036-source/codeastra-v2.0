@@ -6,10 +6,14 @@ AI-powered client requirement analysis platform that transforms vague client req
 
 BriefReady helps freelancers, indie devs, and small agencies save 30-60 minutes per project by automatically:
 - Extracting and classifying requirements (Confirmed/Unclear/Missing)
-- Detecting vague terms with context-specific explanations
+- Detecting vague terms with in-context highlighting and Click-to-Explain definitions
 - Generating clarifying questions for clients
 - Creating shareable client questionnaires
-- Recommending service tiers with budget alignment
+- Fetching relevant reference websites (live search or curated)
+- Building an editable delivery checklist and project document
+- Booking a Google Meet / Zoom kickoff consultation
+- Recommending scope-scaled service tiers with budget alignment
+- Exporting PDF, DOCX, XLSX, Markdown, and CSV
 
 ## Tech Stack
 
@@ -20,7 +24,8 @@ BriefReady helps freelancers, indie devs, and small agencies save 30-60 minutes 
 | **Backend** | Python 3.11+, FastAPI |
 | **Database** | Supabase (PostgreSQL) |
 | **LLM** | OpenAI-compatible router — FreeLLMAPI free tier (local, `http://127.0.0.1:3001/v1`); rule-based fallback |
-| **Export** | python-docx, WeasyPrint |
+| **Search** | Tavily API (optional; curated reference gallery fallback) |
+| **Export** | python-docx, WeasyPrint/ReportLab fallback, openpyxl, csv |
 
 ## Project Structure
 
@@ -28,7 +33,7 @@ BriefReady helps freelancers, indie devs, and small agencies save 30-60 minutes 
 CodeAstra/
 ├── frontend/              # React + TypeScript frontend
 │   ├── src/
-│   │   ├── pages/         # Home, Analyze, Brief, Questionnaire
+│   │   ├── pages/         # Home, Analyze, Brief, Questionnaire, Settings
 │   │   ├── components/    # UI components
 │   │   ├── lib/           # API client, utilities
 │   │   └── types/         # TypeScript interfaces
@@ -105,38 +110,69 @@ The frontend proxy is configured to forward `/api` requests to the backend.
 - Classifies as Feature, Constraint, Deadline, Responsibility, Budget, or Deliverable
 - Provides confidence scores and source citations
 
-### 2. Vague Term Detection
+### 2. Vague Term Detection & Click-to-Explain
 - Detects 25+ common vague terms (fast, modern, simple, etc.)
-- Provides interpretations and importance levels
-- Links to exact source positions in original text
+- Highlights them in context inside the original request
+- Provides plain-language definitions, interpretations, and importance levels
+- Technical terms in questions are clickable too, so clients never need to leave the page
 
-### 3. Editable Project Brief
+### 3. Editable Brief, Checklist & Document
 - Complete brief display with all extracted information
-- Checklist for tracking clarification items
-- Version history support
+- Add, edit, reorder, remove, and re-status checklist items
+- Rich-text project document generated from the brief, editable in place
+- Save/reset the document; exports always use the latest saved version
 
 ### 4. Client Questionnaire
 - Shareable questionnaire (no auth required)
-- Multiple question types (text, number, yes/no, multiple-choice)
+- Multiple question types (text, number, yes/no, multiple-choice, multi-select)
+- MCQ options include a "Type your own answer" field
+- Click-to-Explain definitions on questions and hints
 - Auto-save and sync back to brief
 
-### 5. Service Tier Recommendations
-- Three tiers: Starter, Professional, Enterprise
-- Features, exclusions, prices, and timelines
-- Budget alignment suggestions
+### 5. Reference Website Gallery
+- Fetches live references with a Tavily key
+- Falls back to a curated, domain-aware gallery without a key
 
-### 6. Export & Share
-- DOCX, PDF, Markdown, CSV export options
-- Professional formatting with all details
+### 6. Consultation Booking
+- Optional Google Meet / Zoom kickoff call before or after scoping
+- Instant join link and add-to-calendar URL
+
+### 7. Service Tier Recommendations
+- Tier 1 (Highest), Tier 2 (Mid), Tier 3 (Basic)
+- Prices, estimated hours, and timelines scale with scope complexity
+- Features, exclusions, and budget alignment suggestions
+
+### 8. Export & Share
+- PDF, DOCX, XLSX, Markdown, and CSV export options
+- Professional formatting with all details, including the edited document
+
+### 9. API Key Settings
+- Plug in your own LLM and Tavily search keys
+- Keys are stored in the browser only and sent per request as headers
+- "Test connection" checks both services without storing secrets server-side
 
 ## API Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | POST | `/api/analyse` | Analyze a client request |
+| GET | `/api/projects` | List recent projects |
 | GET | `/api/projects/{id}` | Get project brief |
+| PUT | `/api/projects/{id}/analysis` | Save requirement/checklist edits |
+| POST | `/api/projects/{id}/checklist` | Add a checklist item |
+| PATCH | `/api/projects/{id}/checklist/{itemId}` | Edit/status a checklist item |
+| POST | `/api/projects/{id}/checklist/reorder` | Reorder checklist items |
+| DELETE | `/api/projects/{id}/checklist/{itemId}` | Remove a checklist item |
+| PUT | `/api/projects/{id}/document` | Save the edited project document |
+| POST | `/api/projects/{id}/document/reset` | Regenerate the document |
+| POST | `/api/projects/{id}/references/refresh` | Refresh the reference gallery |
 | POST | `/api/projects/{id}/answers` | Submit client answer |
-| GET | `/api/projects/{id}/export/{format}` | Export brief |
+| POST | `/api/projects/{id}/answers/bulk` | Submit all client answers |
+| POST | `/api/projects/{id}/service-tier` | Select a delivery tier |
+| GET | `/api/projects/{id}/export/{format}` | Export brief (`pdf`, `docx`, `xlsx`, `md`, `csv`) |
+| POST | `/api/consultations` | Book a Meet/Zoom consultation |
+| GET | `/api/consultations/{id}` | Read a consultation booking |
+| POST | `/api/settings/test` | Validate per-request LLM/search keys |
 
 ## Roadmap
 
@@ -148,6 +184,13 @@ The frontend proxy is configured to forward `/api` requests to the backend.
 - [x] Document exports
 - [x] Supabase integration (PostgreSQL via supabase-py; file fallback when unconfigured)
 - [x] LLM integration (FreeLLMAPI free tier, OpenAI-compatible; rule-based fallback)
+- [x] In-context vague-term highlighting and Click-to-Explain
+- [x] Dynamic checklist CRUD and editable project document
+- [x] Reference gallery with live search and curated fallback
+- [x] Consultation booking with Meet/Zoom and calendar links
+- [x] PDF, DOCX, XLSX, Markdown, and CSV exports
+- [x] Scope-scaled Tier 1/2/3 pricing and timelines
+- [x] Browser-stored API keys with per-request headers
 - [ ] Real-time updates
 - [ ] Authentication & user management
 

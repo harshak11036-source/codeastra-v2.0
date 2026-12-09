@@ -13,7 +13,12 @@ This project supports three deployment shapes:
 ## 1. Supabase Setup (all shapes)
 
 1. Create a project at https://supabase.com
-2. Open **SQL Editor** and run `supabase/migrations/20241209000001_initial_schema.sql`
+2. Open **SQL Editor** and run, in order:
+   - `supabase/migrations/20241209000001_initial_schema.sql`
+   - `supabase/migrations/20241209000002_feature_gaps.sql`
+
+   The second file adds consultation bookings, the editable document, and the
+   reference gallery. It is safe to run on an existing database.
 3. Copy from **Project Settings -> API**:
    - `SUPABASE_URL` (Project URL)
    - `SUPABASE_SERVICE_KEY` (service_role key - backend only!)
@@ -159,6 +164,9 @@ The frontend nginx container proxies `/api/` to `http://backend:8000/api/`
 | `LLM_API_KEY` | backend | no | OpenAI-compatible key; without it rule-based analysis is used |
 | `LLM_API_BASE` | backend | no | default `http://127.0.0.1:3001/v1` |
 | `LLM_MODEL` | backend | no | default `gpt-oss-20b` |
+| `TAVILY_API_KEY` | backend | no | live reference search; curated fallback without it |
+| `CONSULTATION_MEET_URL` | backend | no | fixed Google Meet room (defaults to `https://meet.google.com/new`) |
+| `CONSULTATION_ZOOM_URL` | backend | no | fixed Zoom room (defaults to the Zoom start URL) |
 | `CORS_ORIGINS` | backend | no | comma-separated allowed origins |
 | `PORT` | backend | no | default 8000 (auto-set by Render/Railway/Fly) |
 | `VITE_API_BASE_URL` | frontend build | split-host only | full backend URL ending in `/api` |
@@ -175,5 +183,10 @@ The frontend nginx container proxies `/api/` to `http://backend:8000/api/`
 - [ ] Project persists after a backend restart (Supabase row exists, or
       `backend/data/projects.json` when using file fallback)
 - [ ] Client questionnaire link opens and bulk submit works
-- [ ] Export works: `.md`, `.csv`, `.docx`, `.pdf`
+- [ ] Click-to-Explain opens definitions in the brief and questionnaire
+- [ ] Checklist add/edit/reorder/delete and document save/reset work
+- [ ] Reference gallery refreshes (live with Tavily, curated without)
+- [ ] Consultation booking returns a join link and calendar link
+- [ ] Export works: `.md`, `.csv`, `.docx`, `.xlsx`, `.pdf`
+- [ ] `/settings` saves keys locally and `/api/settings/test` responds
 - [ ] Deep link (e.g. `/brief/<id>`) loads directly in the browser
