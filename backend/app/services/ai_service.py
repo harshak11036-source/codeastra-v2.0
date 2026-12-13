@@ -264,12 +264,16 @@ class GroqProvider(AIProvider):
 
 
 class TogetherProvider(AIProvider):
+    """Together AI Provider - OpenAI compatible endpoint."""
     provider_name = "together"
     available_models = ["meta-llama/Meta-Llama-3.1-70B-Instruct-Turbo", "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo"]
 
     def __init__(self, api_key: str):
-        from together import AsyncTogether
-        self.client = AsyncTogether(api_key=api_key)
+        from openai import AsyncOpenAI
+        self.client = AsyncOpenAI(
+            api_key=api_key,
+            base_url="https://api.together.xyz/v1",
+        )
 
     @retry(
         stop=stop_after_attempt(3),
@@ -304,8 +308,11 @@ class TogetherProvider(AIProvider):
 
     async def test_connection(self, api_key: str) -> tuple[bool, str, List[str]]:
         try:
-            from together import AsyncTogether
-            client = AsyncTogether(api_key=api_key)
+            from openai import AsyncOpenAI
+            client = AsyncOpenAI(
+                api_key=api_key,
+                base_url="https://api.together.xyz/v1",
+            )
             response = await client.chat.completions.create(
                 model="meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
                 messages=[{"role": "user", "content": "Hi"}],
