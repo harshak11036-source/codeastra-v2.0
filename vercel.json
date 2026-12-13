@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "npm --prefix frontend ci && pip install -r api/requirements.txt",
+  "installCommand": "npm --prefix frontend ci",
   "buildCommand": "npm --prefix frontend run build",
   "outputDirectory": "frontend/dist",
   "functions": {
@@ -39,6 +39,14 @@
       "destination": "/api/index.py"
     },
     {
+      "source": "/health",
+      "destination": "/api/index.py"
+    },
+    {
+      "source": "/health/(.*)",
+      "destination": "/api/index.py"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
@@ -47,7 +55,7 @@
     "APP_ENV": "production",
     "DEBUG": "false",
     "AUTO_CREATE_TABLES": "false",
-    "RUN_MIGRATIONS": "true",
+    "RUN_MIGRATIONS": "false",
     "UPLOAD_STORAGE_BACKEND": "supabase",
     "UPLOAD_STORAGE_PATH": "/tmp/uploads"
   }

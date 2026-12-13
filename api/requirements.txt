@@ -1,4 +1,4 @@
-# Vercel Serverless Function requirements
+# Vercel Serverless Function requirements (mirrored at repo root for Vercel Python runtime)
 # Core
 fastapi==0.115.0
 uvicorn[standard]==0.30.6
@@ -27,6 +27,7 @@ python-docx==1.1.0
 # weasyprint removed for Vercel (requires system deps)
 reportlab==4.2.5
 markdown==3.6
+openpyxl==3.1.5
 
 # Utilities
 aiofiles==24.1.0
@@ -37,7 +38,3 @@ email-validator==2.2.0
 
 # Encryption
 cryptography==42.0.8
-
-# Supabase
-supabase==2.8.0
-postgrest-py==1.2.1

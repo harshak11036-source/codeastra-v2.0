@@ -12,7 +12,7 @@ sys.path.insert(0, str(backend_path))
 
 # Set required environment variables for Vercel
 os.environ.setdefault("AUTO_CREATE_TABLES", "false")
-os.environ.setdefault("RUN_MIGRATIONS", "true")
+os.environ.setdefault("RUN_MIGRATIONS", "false")
 os.environ.setdefault("UPLOAD_STORAGE_PATH", "/tmp/uploads")
 os.environ.setdefault("UPLOAD_STORAGE_BACKEND", "supabase")
 

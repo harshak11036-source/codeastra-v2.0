@@ -7,7 +7,6 @@ Create Date: 2026-12-12
 from typing import Sequence, Union
 
 from alembic import op
-import sqlalchemy as sa
 
 revision: str = "20261212_0004"
 down_revision: Union[str, None] = "20261212_0003"
@@ -16,11 +15,11 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        "ai_provider_keys",
-        sa.Column("model", sa.String(255), nullable=True),
+    op.execute(
+        "ALTER TABLE ai_provider_keys "
+        "ADD COLUMN IF NOT EXISTS model VARCHAR(255)"
     )
 
 
 def downgrade() -> None:
-    op.drop_column("ai_provider_keys", "model")
+    op.execute("ALTER TABLE ai_provider_keys DROP COLUMN IF EXISTS model")
