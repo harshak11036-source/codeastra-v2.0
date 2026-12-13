@@ -1,0 +1,8 @@
+# Production compose entry point.
+#
+# Usage:
+#   docker compose -f docker-compose.prod.yml --profile prod up -d --build
+#
+# The canonical stack lives in docker-compose.unified.yml.
+include:
+  - docker-compose.unified.yml

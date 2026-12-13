@@ -1,0 +1,76 @@
+# Dependencies
+node_modules/
+venv/
+.venv/
+.env
+.env.*
+!.env.example
+.env.local
+
+# Build outputs
+dist/
+build/
+*.egg-info/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Testing
+coverage/
+.nyc_output/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Type checking
+.mypy_cache/
+.ruff_cache/
+.dmypy.json
+dmypy.json
+
+# Docker
+docker-compose.override.yml
+
+# Local uploads (when running the backend outside Docker)
+backend/uploads/
+uploads/
+
+# Turbo
+.turbo
+
+# Temporary files
+*.tmp
+*.temp
+.tmp/
+.temp/
+
+# Editor directories and files
+*.vsix
+*.vscode-extension
+
+# Package manager
+pnpm-lock.yaml
+yarn.lock
+bun.lockb
+
+# Build artifacts
+*.tsbuildinfo

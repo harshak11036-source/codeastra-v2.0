@@ -1,0 +1,257 @@
+# ============================================================
+# BriefReady - Unified vendor-neutral stack
+# Single entry point: http://localhost:3000
+#
+# Development (hot reload):
+#   docker compose -f docker-compose.unified.yml --profile dev up -d --build
+#
+# Production:
+#   docker compose -f docker-compose.unified.yml --profile prod up -d --build
+#
+# Stop:
+#   docker compose -f docker-compose.unified.yml --profile dev down
+# ============================================================
+
+name: briefready
+
+services:
+  # ----------------------------------------------------------
+  # PostgreSQL - local database (replaces hosted Supabase)
+  # ----------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: briefready
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d briefready"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - briefready-network
+    profiles:
+      - dev
+      - prod
+
+  # ----------------------------------------------------------
+  # Redis - cache / rate limiting backend
+  # ----------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - briefready-network
+    profiles:
+      - dev
+      - prod
+
+  # ----------------------------------------------------------
+  # Nginx reverse proxy - DEVELOPMENT entry point (port 3000)
+  # ----------------------------------------------------------
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "3000:80"
+    environment:
+      FRONTEND_UPSTREAM: frontend:5173
+      BACKEND_UPSTREAM: backend:8000
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/templates:/etc/nginx/templates:ro
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - briefready-network
+    profiles:
+      - dev
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ----------------------------------------------------------
+  # Backend - FastAPI with hot reload
+  # ----------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+      target: development
+    expose:
+      - "8000"
+    environment:
+      APP_ENV: development
+      DEBUG: "true"
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY in .env}
+      FRONTEND_URL: http://localhost:3000
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/briefready
+      REDIS_URL: redis://redis:6379/0
+      UPLOAD_STORAGE_PATH: /app/uploads
+      MAX_UPLOAD_SIZE_MB: "25"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      TOGETHER_API_KEY: ${TOGETHER_API_KEY:-}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+    volumes:
+      # Mount source only (read-only for the app dir, hot reload watches it)
+      - ./backend/app:/app/app:ro
+      - ./backend/requirements.txt:/app/requirements.txt:ro
+      - uploads_data:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - briefready-network
+    profiles:
+      - dev
+    command: >
+      uvicorn app.main:app
+      --host 0.0.0.0
+      --port 8000
+      --reload
+      --reload-dir /app/app
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # ----------------------------------------------------------
+  # Frontend - React + Vite dev server with hot reload
+  # ----------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+      target: development
+    expose:
+      - "5173"
+    environment:
+      CHOKIDAR_USEPOLLING: "true"
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/dist
+    networks:
+      - briefready-network
+    profiles:
+      - dev
+    command: npm run dev -- --host 0.0.0.0 --port 5173
+    stdin_open: true
+    tty: true
+
+  # ----------------------------------------------------------
+  # Nginx reverse proxy - PRODUCTION entry point (port 3000)
+  # ----------------------------------------------------------
+  nginx-prod:
+    image: nginx:alpine
+    ports:
+      - "3000:80"
+    environment:
+      FRONTEND_UPSTREAM: frontend-prod:80
+      BACKEND_UPSTREAM: backend-prod:8000
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/templates:/etc/nginx/templates:ro
+    depends_on:
+      - frontend-prod
+      - backend-prod
+    networks:
+      - briefready-network
+    profiles:
+      - prod
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ----------------------------------------------------------
+  # Backend - FastAPI production (multiple workers)
+  # ----------------------------------------------------------
+  backend-prod:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    expose:
+      - "8000"
+    environment:
+      APP_ENV: production
+      DEBUG: "false"
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY in .env}
+      FRONTEND_URL: http://localhost:3000
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/briefready
+      REDIS_URL: redis://redis:6379/0
+      UPLOAD_STORAGE_PATH: /app/uploads
+      MAX_UPLOAD_SIZE_MB: "25"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      TOGETHER_API_KEY: ${TOGETHER_API_KEY:-}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - briefready-network
+    profiles:
+      - prod
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ----------------------------------------------------------
+  # Frontend - production build served by nginx
+  # ----------------------------------------------------------
+  frontend-prod:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+      target: production
+    expose:
+      - "80"
+    networks:
+      - briefready-network
+    profiles:
+      - prod
+
+networks:
+  briefready-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  uploads_data:
