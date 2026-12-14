@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Edit, Copy, Download, ArrowRight, ChevronDown, ChevronUp, AlertTriangle, CheckCircle, XCircle, HelpCircle, Calendar, Users, Shield, Zap, FileText, Globe, Loader2, ExternalLink, Info } from 'lucide-react'
+import { Edit, Copy, Download, ArrowRight, ChevronDown, ChevronUp, AlertTriangle, CheckCircle, XCircle, HelpCircle, Calendar, Users, Shield, Zap, FileText, Globe, Loader2, ExternalLink, Info, Search } from 'lucide-react'
 import { api } from '../lib/api'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
@@ -202,7 +202,7 @@ const BriefReviewContent: React.FC<BriefReviewProps> = ({ projectId }) => {
             size="sm"
             onClick={() => refetchReferences()}
             disabled={referencesLoading}
-            leftIcon={<Loader2 className="w-4 h-4" />}
+            leftIcon={<Search className="w-4 h-4" />}
           >
             Search
           </Button>
