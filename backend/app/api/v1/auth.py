@@ -587,6 +587,57 @@ async def update_developer_profile(
     )
 
 
+@router.post(
+    "/admin/login",
+    response_model=AuthResponse,
+    dependencies=[Depends(auth_rate_limit_dependency)],
+)
+async def login_admin(
+    data: LoginRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """Login with email/password (admin)."""
+    email = _normalize_email(data.email)
+    user = db.query(Profile).filter(func.lower(Profile.email) == email).first()
+
+    if not user or not user.hashed_password:
+        pwd_context.verify(data.password, _DUMMY_HASH)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid credentials",
+        )
+
+    verified, updated_hash = pwd_context.verify_and_update(
+        data.password, user.hashed_password
+    )
+    if not verified:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid credentials",
+        )
+
+    # Ensure user has admin role
+    if user.role != UserRole.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required. This account is not an admin.",
+        )
+
+    if updated_hash:
+        user.hashed_password = updated_hash
+        db.commit()
+
+    access_token, refresh_token = _issue_tokens(user)
+    _set_auth_cookies(response, access_token, refresh_token)
+
+    return AuthResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        user=_auth_payload(user),
+    )
+
+
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_account(
     user: Profile = Depends(require_auth),

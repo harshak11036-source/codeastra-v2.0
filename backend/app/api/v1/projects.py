@@ -1,3 +1,4 @@
+import logging
 from typing import List, Optional
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status, Query
@@ -17,6 +18,8 @@ from app.schemas.project import (
 from app.services.extraction_service import extraction_service
 from app.services.estimator_service import estimator_service
 from app.services.reference_service import reference_service
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
 
