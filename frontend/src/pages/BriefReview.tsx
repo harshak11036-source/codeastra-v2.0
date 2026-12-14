@@ -26,18 +26,27 @@ interface Reference {
   thumbnail?: string | null
 }
 
-const ReferenceCard: React.FC<{ ref: Reference; index: number }> = ({ ref, index }) => (
+// Safe hostname extraction - new URL() throws on empty/invalid URLs
+const getHostname = (url: string): string => {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return url || 'link'
+  }
+}
+
+const ReferenceCard: React.FC<{ reference: Reference; index: number }> = ({ reference, index }) => (
   <a
     key={index}
-    href={ref.url}
+    href={reference.url}
     target="_blank"
     rel="noopener noreferrer"
     className="group p-4 rounded-lg border border-border-light hover:border-accent-gold/50 hover:bg-bg-tertiary/50 transition-all duration-fast"
   >
-    {ref.thumbnail && (
+    {reference.thumbnail && (
       <div className="mb-3 h-32 bg-bg-tertiary rounded-lg overflow-hidden">
         <img
-          src={ref.thumbnail}
+          src={reference.thumbnail}
           alt=""
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           loading="lazy"
@@ -45,17 +54,17 @@ const ReferenceCard: React.FC<{ ref: Reference; index: number }> = ({ ref, index
       </div>
     )}
     <h3 className="font-semibold text-text-primary group-hover:text-accent-gold transition-colors line-clamp-2">
-      {ref.title || 'Untitled'}
+      {reference.title || 'Untitled'}
     </h3>
     <p className="mt-2 text-body-sm text-text-muted line-clamp-3">
-      {ref.snippet}
+      {reference.snippet}
     </p>
     <div className="mt-3 flex items-center gap-2 text-caption text-text-muted">
       <ExternalLink className="w-3.5 h-3.5" />
-      <span className="truncate">{new URL(ref.url).hostname}</span>
-      {ref.score && (
+      <span className="truncate">{getHostname(reference.url)}</span>
+      {reference.score && (
         <span className="ml-auto px-2 py-0.5 bg-accent-gold/10 text-accent-gold rounded text-[10px]">
-          Relevance: {(ref.score * 100).toFixed(0)}%
+          Relevance: {(reference.score * 100).toFixed(0)}%
         </span>
       )}
     </div>
@@ -251,8 +260,8 @@ const BriefReviewContent: React.FC<BriefReviewProps> = ({ projectId }) => {
             </p>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {references.map((ref, index) => (
-              <ReferenceCard key={index} ref={ref} index={index} />
+            {references.map((reference, index) => (
+              <ReferenceCard key={index} reference={reference} index={index} />
             ))}
           </div>
         </>
