@@ -557,8 +557,7 @@ const BriefReviewContent: React.FC<BriefReviewProps> = ({ projectId }) => {
 
         {referencesSection}
       </main>
-
-    <Footer />
+      <Footer />
 
       {/* Generate Questions Modal */}
       <Modal
